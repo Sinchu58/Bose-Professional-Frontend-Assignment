@@ -1,157 +1,59 @@
-
 import "./Welcome.css";
 
-function Welcome({ onContinue }) {
+export default function Welcome({ onContinue }) {
   return (
-    <main className="welcome-page">
-      <div className="welcome-background-shape shape-one"></div>
-      <div className="welcome-background-shape shape-two"></div>
+    <main className="hl-welcome">
+      <div className="hl-welcome-photo" aria-hidden="true" />
+      <div className="hl-welcome-shade" aria-hidden="true" />
 
-      <section className="welcome-container">
-        <header className="welcome-header">
-          <div className="welcome-brand">
-            <div className="welcome-logo" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                <circle cx="10" cy="7" r="4" />
-                <path d="M20 21v-2a4 4 0 0 0-3-3.87" />
-                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-              </svg>
-            </div>
+      <header className="hl-welcome-header">
+        <a className="hl-brand" href="#home" aria-label="HireLoom home">
+          <span className="hl-brand-mark">H</span>
+          <span>HireLoom</span>
+        </a>
+        <span className="hl-header-caption">
+          CANDIDATE MANAGEMENT WORKSPACE
+        </span>
+      </header>
 
-            <span className="welcome-brand-name">HireLoom</span>
-          </div>
-
-          <span className="welcome-header-note">
-            Candidate Management
+      <section className="hl-welcome-main">
+        <div className="hl-welcome-copy">
+          <span className="hl-eyebrow">
+            <i /> A CLEARER WAY TO HIRE
           </span>
-        </header>
 
-        <div className="welcome-main">
-          <div className="welcome-content">
-            <div className="welcome-eyebrow">
-              <span className="welcome-eyebrow-dot"></span>
-              YOUR RECRUITMENT WORKSPACE
-            </div>
+          <h1>
+            Find the right talent.
+            <br />
+            <em>Build the right future.</em>
+          </h1>
 
-            <h1>
-              Make every
-              <br />
-              <span>candidate count.</span>
-            </h1>
+          <p>
+            Bring every application, candidate and hiring decision into one
+            organised workspace. Spend less time managing details and more
+            time connecting with the people who move your team forward.
+          </p>
 
-            <p className="welcome-description">
-              Discover talent, organize applications, and manage every
-              stage of your recruitment process — all in one place.
-            </p>
+          <button
+            className="hl-continue"
+            onClick={onContinue}
+            type="button"
+          >
+            Continue to HireLoom
+            <span aria-hidden="true">→</span>
+          </button>
 
-            <div className="welcome-highlight">
-              <div className="welcome-highlight-icon">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z" />
-                </svg>
-              </div>
-
-              <div>
-                <h2>Everything in one place</h2>
-                <p>
-                  Find the right people, review candidate profiles,
-                  and keep applications moving forward.
-                </p>
-              </div>
-            </div>
-
-            <button
-              className="welcome-continue-button"
-              type="button"
-              onClick={onContinue}
-            >
-              Continue to Candidate Management
-              <span aria-hidden="true">→</span>
-            </button>
-
-            <p className="welcome-small-note">
-              Your next great hire starts here.
-            </p>
-          </div>
-
-          <div className="welcome-visual" aria-hidden="true">
-            <div className="welcome-visual-glow"></div>
-
-            <div className="welcome-visual-card">
-              <div className="welcome-visual-card-top">
-                <div>
-                  <span className="welcome-visual-overline">
-                    CANDIDATE OVERVIEW
-                  </span>
-                  <h3>People matter.</h3>
-                </div>
-
-                <div className="welcome-visual-symbol">✦</div>
-              </div>
-
-              <div className="welcome-people">
-                <div className="welcome-person person-one">AM</div>
-                <div className="welcome-person person-two">RK</div>
-                <div className="welcome-person person-three">SJ</div>
-                <div className="welcome-person person-four">+</div>
-              </div>
-
-              <div className="welcome-visual-divider"></div>
-
-              <div className="welcome-visual-row">
-                <div className="welcome-visual-row-icon">✓</div>
-                <div>
-                  <strong>Discover potential</strong>
-                  <span>Explore candidate profiles</span>
-                </div>
-              </div>
-
-              <div className="welcome-visual-row">
-                <div className="welcome-visual-row-icon">↗</div>
-                <div>
-                  <strong>Track progress</strong>
-                  <span>Keep every application moving</span>
-                </div>
-              </div>
-
-              <div className="welcome-visual-row">
-                <div className="welcome-visual-row-icon">◎</div>
-                <div>
-                  <strong>Make informed decisions</strong>
-                  <span>Manage each hiring stage</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="welcome-floating-note">
-              <span className="welcome-floating-check">✓</span>
-              <span>Better organized hiring</span>
-            </div>
+          <div className="hl-welcome-note">
+            <span className="hl-note-line" />
+            A thoughtful workspace for better hiring decisions.
           </div>
         </div>
-
-        <footer className="welcome-footer">
-          <span>HireLoom</span>
-          <span>Thoughtful hiring. Better connections.</span>
-        </footer>
       </section>
+
+      <footer className="hl-welcome-footer">
+        <span>© {new Date().getFullYear()} HireLoom</span>
+        <span>Thoughtful hiring. Better connections.</span>
+      </footer>
     </main>
   );
 }
-
-export default Welcome;

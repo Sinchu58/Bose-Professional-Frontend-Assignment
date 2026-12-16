@@ -1,4 +1,3 @@
-
 import { useMemo, useState } from "react";
 import {
   Users, LayoutDashboard, BriefcaseBusiness, CalendarDays,
@@ -6,6 +5,7 @@ import {
   ChevronDown, ChevronUp, Eye, X, Plus, Mail, Phone, Check
 } from "lucide-react";
 import "./App.css";
+import Welcome from "./Welcome.jsx";
 
 const JOBS = [
   "Frontend Developer", "Backend Developer", "Full Stack Developer",
@@ -55,7 +55,7 @@ const dateLabel = value =>
   });
 
 function createCandidates() {
-  return Array.from({ length: 2345 }, (_, index) => {
+  return Array.from({ length: 2500 }, (_, index) => {
     const id = index + 1;
     const first = FIRST[index % FIRST.length];
     const last = LAST[Math.floor(index / FIRST.length) % LAST.length];
@@ -149,6 +149,7 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("name");
   const [sortDirection, setSortDirection] = useState("asc");
+  const [secondarySortBy, setSecondarySortBy] = useState("none");
 
   const [pageNumber, setPageNumber] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -219,22 +220,46 @@ export default function App() {
       );
     });
 
-    result.sort((a, b) => {
-      let comparison = 0;
+    const compareField = (a, b, field) => {
+      if (field === "name") return a.name.localeCompare(b.name);
+      if (field === "date") return a.appliedDate.localeCompare(b.appliedDate);
+      if (field === "salary") return a.expectedSalary - b.expectedSalary;
+      if (field === "company") return a.currentCompany.localeCompare(b.currentCompany);
+      return 0;
+    };
 
-      if (sortBy === "name") {
-        comparison = a.name.localeCompare(b.name);
-      } else if (sortBy === "date") {
-        comparison = a.appliedDate.localeCompare(b.appliedDate);
-      } else {
-        comparison = a.expectedSalary - b.expectedSalary;
+    result.sort((a, b) => {
+      const primary = compareField(a, b, sortBy);
+      const directedPrimary = sortDirection === "asc" ? primary : -primary;
+
+      if (directedPrimary !== 0 || secondarySortBy === "none") {
+        return directedPrimary;
       }
 
-      return sortDirection === "asc" ? comparison : -comparison;
+      const secondary = compareField(a, b, secondarySortBy);
+      return secondary || a.id - b.id;
     });
 
     return result;
-  }, [candidates, filters, search, sortBy, sortDirection]);
+  }, [candidates, filters, search, sortBy, sortDirection, secondarySortBy]);
+
+  const draftPreviewCount = useMemo(() => {
+    return candidates.filter(candidate => {
+      const jobStageMatch = candidate.jobsAssociated.some(job =>
+        (!draftFilters.job || job.title === draftFilters.job) &&
+        (!draftFilters.stage || job.stage === draftFilters.stage)
+      );
+
+      return (
+        jobStageMatch &&
+        (!draftFilters.company || candidate.currentCompany === draftFilters.company) &&
+        (draftFilters.minSalary === "" ||
+          candidate.expectedSalary >= Number(draftFilters.minSalary)) &&
+        (draftFilters.maxSalary === "" ||
+          candidate.expectedSalary <= Number(draftFilters.maxSalary))
+      );
+    }).length;
+  }, [candidates, draftFilters]);
 
   const totalPages = Math.max(
     1,
@@ -523,299 +548,7 @@ export default function App() {
 
   // WELCOME PAGE
   if (page === "welcome") {
-    return (
-      <div
-        className="welcome-screen"
-        style={{
-          minHeight: "100vh",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          padding: "30px clamp(22px, 7vw, 100px)",
-          boxSizing: "border-box",
-          background: "linear-gradient(120deg, #f8fbfc 0%, #edf5f6 55%, #e5f0f1 100%)",
-          color: "#172b3a",
-          overflow: "hidden"
-        }}
-      >
-        <div
-          className="welcome-brand"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "12px",
-            fontSize: "25px",
-            fontWeight: 800,
-            color: "#142f43"
-          }}
-        >
-          <span
-            className="brand-mark"
-            style={{
-              width: "44px",
-              height: "44px",
-              borderRadius: "13px",
-              display: "grid",
-              placeItems: "center",
-              background: "#123b50",
-              color: "#ffffff"
-            }}
-          >
-            <Users size={23} />
-          </span>
-          HireLoom
-        </div>
-
-        <div
-          className="welcome-content"
-          style={{
-            width: "100%",
-            maxWidth: "1250px",
-            margin: "auto",
-            padding: "65px 0",
-            display: "grid",
-            gridTemplateColumns: "minmax(0, 1fr) minmax(320px, 0.95fr)",
-            alignItems: "center",
-            gap: "clamp(35px, 7vw, 100px)"
-          }}
-        >
-          <div style={{ maxWidth: "590px" }}>
-            <span
-              className="eyebrow"
-              style={{
-                display: "inline-block",
-                color: "#087f83",
-                fontWeight: 800,
-                letterSpacing: "2px",
-                fontSize: "12px",
-                marginBottom: "20px"
-              }}
-            >
-              A CLEARER WAY TO HIRE
-            </span>
-
-            <h1
-              style={{
-                fontSize: "clamp(42px, 5.5vw, 70px)",
-                lineHeight: 1.08,
-                letterSpacing: "-2px",
-                color: "#142f43",
-                margin: "0 0 22px",
-                fontWeight: 800
-              }}
-            >
-              Make every candidate count.
-            </h1>
-
-            <p
-              style={{
-                maxWidth: "510px",
-                color: "#5b6d78",
-                fontSize: "18px",
-                lineHeight: 1.8,
-                margin: "0 0 32px"
-              }}
-            >
-              One organised workspace to discover talent, review applications,
-              manage interviews and move your hiring process forward.
-            </p>
-
-            <button
-              className="btn btn-primary welcome-cta"
-              onClick={() => setPage("dashboard")}
-              style={{
-                minHeight: "52px",
-                padding: "0 25px",
-                border: 0,
-                borderRadius: "9px",
-                background: "#087f83",
-                color: "#ffffff",
-                fontSize: "15px",
-                fontWeight: 700,
-                cursor: "pointer",
-                boxShadow: "0 9px 22px rgba(8, 127, 131, 0.2)"
-              }}
-            >
-              Continue to HireLoom
-              <span style={{ marginLeft: "12px" }}>→</span>
-            </button>
-
-            <div
-              className="welcome-note"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                marginTop: "22px",
-                color: "#71818b",
-                fontSize: "13px"
-              }}
-            >
-              <Check size={16} color="#087f83" />
-              Includes 2,345 sample candidate records
-            </div>
-          </div>
-
-          {/* Recruitment-themed welcome illustration */}
-          <div
-            className="welcome-preview"
-            style={{
-              position: "relative",
-              minHeight: "390px",
-              borderRadius: "24px",
-              padding: "30px",
-              background: "linear-gradient(145deg, #123b50, #195b68)",
-              boxShadow: "0 25px 65px rgba(20, 55, 70, 0.18)",
-              color: "#ffffff",
-              overflow: "hidden"
-            }}
-          >
-            <div
-              style={{
-                position: "absolute",
-                width: "240px",
-                height: "240px",
-                borderRadius: "50%",
-                background: "rgba(62, 190, 177, 0.13)",
-                right: "-70px",
-                top: "-80px"
-              }}
-            />
-
-            <div
-              style={{
-                position: "relative",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "32px"
-              }}
-            >
-              <div>
-                <span style={{ fontSize: "11px", letterSpacing: "1.8px", color: "#a9d8d6" }}>
-                  HIRING OVERVIEW
-                </span>
-                <h2 style={{ margin: "8px 0 0", fontSize: "22px" }}>
-                  Your talent pipeline
-                </h2>
-              </div>
-              <div
-                style={{
-                  width: "45px",
-                  height: "45px",
-                  borderRadius: "13px",
-                  display: "grid",
-                  placeItems: "center",
-                  background: "rgba(255,255,255,0.13)"
-                }}
-              >
-                <Users size={23} />
-              </div>
-            </div>
-
-            <div
-              style={{
-                position: "relative",
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: "13px",
-                marginBottom: "17px"
-              }}
-            >
-              {[
-                ["2,345", "Candidates"],
-                ["8", "Job roles"],
-                ["7", "Hiring stages"],
-                ["24/7", "Workspace access"]
-              ].map(([value, label]) => (
-                <div
-                  key={label}
-                  style={{
-                    padding: "18px",
-                    borderRadius: "13px",
-                    background: "rgba(255,255,255,0.10)",
-                    border: "1px solid rgba(255,255,255,0.10)"
-                  }}
-                >
-                  <strong style={{ display: "block", fontSize: "27px" }}>
-                    {value}
-                  </strong>
-                  <span style={{ color: "#c1d9dd", fontSize: "12px" }}>
-                    {label}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <div
-              style={{
-                position: "relative",
-                padding: "18px",
-                borderRadius: "13px",
-                background: "rgba(255,255,255,0.10)"
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "13px" }}>
-                <strong style={{ fontSize: "13px" }}>Hiring progress</strong>
-                <span style={{ color: "#a9d8d6", fontSize: "12px" }}>Overview</span>
-              </div>
-
-              {[
-                ["Applied", "88%"],
-                ["Screening", "65%"],
-                ["Interview", "43%"]
-              ].map(([label, width]) => (
-                <div key={label} style={{ marginTop: "12px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", marginBottom: "6px", color: "#d5e5e8" }}>
-                    <span>{label}</span>
-                    <span>{width}</span>
-                  </div>
-                  <div style={{ height: "6px", background: "rgba(255,255,255,0.15)", borderRadius: "10px", overflow: "hidden" }}>
-                    <div style={{ width, height: "100%", background: "#55c5b5", borderRadius: "10px" }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <p
-              style={{
-                position: "relative",
-                margin: "20px 0 0",
-                textAlign: "center",
-                color: "#c1d9dd",
-                fontSize: "12px"
-              }}
-            >
-              Thoughtful hiring. Better connections.
-            </p>
-          </div>
-        </div>
-
-        <div
-          style={{
-            borderTop: "1px solid #dce7e9",
-            paddingTop: "17px",
-            color: "#81919a",
-            fontSize: "12px",
-            textAlign: "center"
-          }}
-        >
-          HireLoom · Candidate Management Workspace
-        </div>
-
-        <style>{`
-          @media (max-width: 760px) {
-            .welcome-content {
-              grid-template-columns: 1fr !important;
-              padding: 45px 0 !important;
-            }
-            .welcome-preview {
-              min-height: auto !important;
-            }
-          }
-        `}</style>
-      </div>
-    );
+    return <Welcome onContinue={() => setPage("dashboard")} />;
   }
 
   return (
@@ -1065,14 +798,23 @@ export default function App() {
                   </Field>
                 </div>
 
+                <div className="filter-preview">
+                  <div className="filter-preview-icon"><Users size={20} /></div>
+                  <div className="filter-preview-copy">
+                    <span>LIVE MATCHING PREVIEW</span>
+                    <strong>{draftPreviewCount.toLocaleString("en-IN")} candidates match</strong>
+                    <p>Preview updates as you change criteria. Select Done / Search to apply your filters.</p>
+                  </div>
+                </div>
+
                 {filterError && <p className="error-text">{filterError}</p>}
 
                 <div className="filter-actions">
                   <button className="btn btn-outline" onClick={resetFilters}>
-                    <RotateCcw size={15} /> Reset
+                    <RotateCcw size={16} /> Reset
                   </button>
                   <button className="btn btn-primary" onClick={applyFilters}>
-                    <Search size={15} /> Done / Search
+                    <Search size={16} /> Done / Search
                   </button>
                 </div>
               </section>
@@ -1105,6 +847,22 @@ export default function App() {
                       <option value="salary">Expected Salary</option>
                     </select>
 
+                    <label className="secondary-sort-label" htmlFor="secondary-sort">Then by</label>
+                    <select
+                      id="secondary-sort"
+                      value={secondarySortBy}
+                      onChange={e => {
+                        setSecondarySortBy(e.target.value);
+                        setPageNumber(1);
+                      }}
+                    >
+                      <option value="none">No secondary sort</option>
+                      <option value="name">Name</option>
+                      <option value="date">Applied Date</option>
+                      <option value="salary">Expected Salary</option>
+                      <option value="company">Company</option>
+                    </select>
+
                     <button
                       className="icon-btn"
                       onClick={() => setSortDirection(p =>
@@ -1125,7 +883,19 @@ export default function App() {
                     {Object.entries(filters)
                       .filter(([, value]) => value !== "")
                       .map(([key, value]) => (
-                        <span key={key}>{key}: {value}</span>
+                        <span className="filter-chip" key={key}>
+                          {key}: {value}
+                          <button
+                            type="button"
+                            aria-label={`Remove ${key} filter`}
+                            onClick={() => {
+                              const next = { ...filters, [key]: "" };
+                              setFilters(next);
+                              setDraftFilters(next);
+                              setPageNumber(1);
+                            }}
+                          ><X size={12} /></button>
+                        </span>
                       ))}
                     <button
                       className="text-btn"
@@ -1498,7 +1268,7 @@ export default function App() {
             <div className="section-heading">
               <div>
                 <h2>Interview Schedule</h2>
-                <p>Create and manage interview appointments.</p>
+                <p>Create and manage candidate interviews.</p>
               </div>
 
               <button
