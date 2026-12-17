@@ -1,1548 +1,650 @@
-import { useMemo, useState } from "react";
-import {
-  Users, LayoutDashboard, BriefcaseBusiness, CalendarDays,
-  Search, Filter, RotateCcw, ChevronLeft, ChevronRight,
-  ChevronDown, ChevronUp, Eye, X, Plus, Mail, Phone, Check
-} from "lucide-react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { Menu } from "lucide-react";
 import "./App.css";
 import Welcome from "./Welcome.jsx";
+import CandidateProfileModal from "./components/CandidateProfileModal.jsx";
+import DashboardOverview from "./components/DashboardOverview.jsx";
+import DataTableView from "./components/DataTableView.jsx";
+import FilterBuilder from "./components/FilterBuilder.jsx";
+import InterviewScheduleView from "./components/InterviewScheduleView.jsx";
+import JobsPipelineView from "./components/JobsPipelineView.jsx";
+import Sidebar from "./components/Sidebar.jsx";
+import ToastNotification from "./components/ToastNotification.jsx";
+import { JOB_CATALOG, generateMockCandidates } from "./data/mockCandidates.js";
+import {
+  createFilterCondition,
+  filterCandidates,
+  formatSalary,
+  paginateItems,
+  sortCandidates,
+  todayISO,
+  validateFilterConditions,
+} from "./utils/candidateUtils.js";
 
-const JOBS = [
-  "Frontend Developer", "Backend Developer", "Full Stack Developer",
-  "Java Developer", "Software Engineer", "UI/UX Designer",
-  "Data Analyst", "QA Engineer"
-];
-
-const STAGES = [
-  "Applied", "Screening", "Shortlisted", "Interview",
-  "Technical Round", "Selected", "Rejected"
-];
-
-const COMPANIES = [
-  "Accenture", "Infosys", "Deloitte", "Amazon", "Google",
-  "Microsoft", "TCS", "Wipro", "IBM", "Capgemini"
-];
-
-const FIRST = [
-  "Aarav", "Ananya", "Rahul", "Priya", "Rohan",
-  "Sneha", "Arjun", "Meera", "Karan", "Diya",
-  "Vikram", "Isha", "Aditya", "Neha", "Varun"
-];
-
-const LAST = [
-  "Sharma", "Patel", "Reddy", "Kumar", "Singh",
-  "Shetty", "Rao", "Mehta", "Das", "Nair"
-];
-
-const EMPTY_FILTERS = {
+const INITIAL_APPOINTMENT = () => ({
+  candidateId: "",
   job: "",
-  stage: "",
-  company: "",
-  minSalary: "",
-  maxSalary: ""
+  round: "Initial Screening",
+  date: todayISO(),
+  time: "10:00",
+  interviewer: "",
+  notes: "",
+});
+
+const PAGE_META = {
+  dashboard: {
+    eyebrow: "Recruitment Workspace",
+    title: "Dashboard",
+    description: "Pipeline overview, stage distribution, and recently applied candidates.",
+  },
+  filter: {
+    eyebrow: "Candidates · Filter View",
+    title: "Filter View",
+    description: "Build structured AND / OR search conditions across all candidate records.",
+  },
+  table: {
+    eyebrow: "Candidates · Data Table View",
+    title: "Data Table View",
+    description: "Browse, sort, review, edit inline, and run bulk actions on matched candidates.",
+  },
+  recruitment: {
+    eyebrow: "Open Positions",
+    title: "Recruitment Pipeline",
+    description: "Track candidate volume across stages for every open job role.",
+  },
+  schedule: {
+    eyebrow: "Interviews",
+    title: "Interview Schedule",
+    description: "Plan and manage candidate interview slots.",
+  },
 };
-
-const today = () => new Date().toISOString().slice(0, 10);
-
-const money = value =>
-  `₹${Number(value).toLocaleString("en-IN")}`;
-
-const dateLabel = value =>
-  new Date(`${value}T00:00:00`).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric"
-  });
-
-function createCandidates() {
-  return Array.from({ length: 2500 }, (_, index) => {
-    const id = index + 1;
-    const first = FIRST[index % FIRST.length];
-    const last = LAST[Math.floor(index / FIRST.length) % LAST.length];
-
-    // Between 1 and 8 different associated jobs.
-    const jobCount = 1 + (index % JOBS.length);
-
-    const jobsAssociated = Array.from(
-      { length: jobCount },
-      (_, jobIndex) => ({
-        id: `${id}-${jobIndex}`,
-        title: JOBS[(index + jobIndex) % JOBS.length],
-        stage: STAGES[(index * 2 + jobIndex * 3) % STAGES.length]
-      })
-    );
-
-    // Dates are distributed across 2025 and 2026.
-    const year = 2025 + Math.floor((index % 24) / 12);
-    const month = String((index % 12) + 1).padStart(2, "0");
-    const day = String((index % 27) + 1).padStart(2, "0");
-
-    const education = [
-      {
-        degree: "B.E. Computer Science",
-        college: "Mangalore Institute of Technology"
-      },
-      {
-        degree: "12th Standard",
-        college: "Higher Secondary School"
-      },
-      {
-        degree: "10th Standard",
-        college: "High School"
-      }
-    ];
-
-    // Some records contain additional education entries to test long lists.
-    if (index % 5 === 0) {
-      education.push({
-        degree: "Diploma / Additional Qualification",
-        college: "Technical Education Institute"
-      });
-    }
-
-    if (index % 11 === 0) {
-      education.push({
-        degree: "Professional Certification",
-        college: "Online Learning Institute"
-      });
-    }
-
-    return {
-      id,
-      name: `${first} ${last}`,
-      email: `${first.toLowerCase()}.${last.toLowerCase()}${id}@example.com`,
-      mobile: `9${String(100000000 + id * 7919).slice(0, 9)}`,
-      jobsAssociated,
-      currentCompany: COMPANIES[(index * 3) % COMPANIES.length],
-      education,
-      appliedDate: `${year}-${month}-${day}`,
-      expectedSalary: 300000 + ((index * 1379) % 700000),
-      reviewed: false
-    };
-  });
-}
-
-// Show the job matching the active job and stage filters first.
-function getOrderedJobs(jobs, filters) {
-  return [...jobs].sort((a, b) => {
-    const aMatches =
-      (!filters.job || a.title === filters.job) &&
-      (!filters.stage || a.stage === filters.stage);
-
-    const bMatches =
-      (!filters.job || b.title === filters.job) &&
-      (!filters.stage || b.stage === filters.stage);
-
-    return Number(bMatches) - Number(aMatches);
-  });
-}
 
 export default function App() {
   const [page, setPage] = useState("welcome");
-  const [candidateView, setCandidateView] = useState("filter");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const [candidates, setCandidates] = useState(createCandidates);
+  const [candidates, setCandidates] = useState(() => generateMockCandidates());
 
-  const [draftFilters, setDraftFilters] = useState({ ...EMPTY_FILTERS });
-  const [filters, setFilters] = useState({ ...EMPTY_FILTERS });
-
-  const [search, setSearch] = useState("");
-  const [sortBy, setSortBy] = useState("name");
-  const [sortDirection, setSortDirection] = useState("asc");
-  const [secondarySortBy, setSecondarySortBy] = useState("none");
-
-  const [pageNumber, setPageNumber] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  const [selected, setSelected] = useState([]);
-  const [bulkStage, setBulkStage] = useState("");
-
-  const [expandedJobs, setExpandedJobs] = useState([]);
-  const [expandedEducation, setExpandedEducation] = useState([]);
-
-  const [profileId, setProfileId] = useState(null);
-  const [salaryDrafts, setSalaryDrafts] = useState({});
-
+  // Filter View & Data Table View shared state
+  const [searchInput, setSearchInput] = useState("");
+  const [draftConditions, setDraftConditions] = useState([]);
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [appliedConditions, setAppliedConditions] = useState([]);
+  const [appliedReviewFilter, setAppliedReviewFilter] = useState("all");
+  const [validationNotice, setValidationNotice] = useState("");
   const [filterError, setFilterError] = useState("");
-  const [message, setMessage] = useState("");
+
+  // Sorting, Pagination, Selection
+  const [sortConfig, setSortConfig] = useState({
+    field: "name",
+    direction: "asc",
+  });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+
+  const [profileCandidateId, setProfileCandidateId] = useState(null);
 
   const [appointments, setAppointments] = useState([]);
   const [showAppointmentForm, setShowAppointmentForm] = useState(false);
+  const [draftAppointment, setDraftAppointment] = useState(INITIAL_APPOINTMENT);
 
-  const [appointment, setAppointment] = useState({
-    candidateId: "",
-    job: "",
-    round: "Initial Screening",
-    date: today(),
-    time: "10:00",
-    interviewer: "",
-    notes: ""
-  });
+  const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
 
-  function notify(text) {
-    setMessage(text);
-    window.setTimeout(() => setMessage(""), 2500);
+  const showToast = useCallback((type, text) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToast({ id: Date.now(), type, text });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+    }, 3400);
+  }, []);
+
+  // Memoized filtering -> sorting -> pagination pipeline across entire dataset
+  const filteredCandidates = useMemo(
+    () =>
+      filterCandidates(
+        candidates,
+        appliedSearch,
+        appliedConditions,
+        appliedReviewFilter
+      ),
+    [candidates, appliedSearch, appliedConditions, appliedReviewFilter]
+  );
+
+  const sortedCandidates = useMemo(
+    () => sortCandidates(filteredCandidates, sortConfig),
+    [filteredCandidates, sortConfig]
+  );
+
+  const pagination = useMemo(
+    () => paginateItems(sortedCandidates, currentPage, pageSize),
+    [sortedCandidates, currentPage, pageSize]
+  );
+
+  const profileCandidate = useMemo(
+    () => candidates.find((c) => c.id === profileCandidateId) ?? null,
+    [candidates, profileCandidateId]
+  );
+
+  const appliedFilterCount =
+    appliedConditions.length +
+    (appliedSearch.trim() ? 1 : 0) +
+    (appliedReviewFilter !== "all" ? 1 : 0);
+
+  // Filter View handlers
+  function handleAddCondition(field = "job") {
+    setValidationNotice("");
+    setFilterError("");
+    setDraftConditions((prev) => [...prev, createFilterCondition(field)]);
   }
 
-  const filteredCandidates = useMemo(() => {
-    const query = search.trim().toLowerCase();
+  function handleUpdateCondition(id, patch) {
+    setValidationNotice("");
+    setFilterError("");
+    setDraftConditions((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    );
+  }
 
-    const result = candidates.filter(candidate => {
-      const searchValues = [
-        candidate.name,
-        candidate.email,
-        candidate.mobile,
-        candidate.currentCompany,
-        ...candidate.jobsAssociated.map(job => job.title),
-        ...candidate.jobsAssociated.map(job => job.stage)
-      ];
+  function handleSetAllCombinators(combinator) {
+    setDraftConditions((prev) =>
+      prev.map((item, idx) => (idx === 0 ? item : { ...item, combinator }))
+    );
+  }
 
-      const searchMatch =
-        !query ||
-        searchValues.some(value =>
-          String(value).toLowerCase().includes(query)
-        );
+  function handleRemoveCondition(id) {
+    setValidationNotice("");
+    setFilterError("");
+    setDraftConditions((prev) => prev.filter((item) => item.id !== id));
+  }
 
-      // Job and stage must match the same job association.
-      const jobStageMatch = candidate.jobsAssociated.some(job =>
-        (!filters.job || job.title === filters.job) &&
-        (!filters.stage || job.stage === filters.stage)
+  function commitFilters(navigateToTable = false) {
+    const { validConditions, incompleteCount, errors } =
+      validateFilterConditions(draftConditions);
+
+    if (errors.length > 0) {
+      setFilterError(errors[0]);
+      return false;
+    }
+
+    setFilterError("");
+    if (incompleteCount > 0) {
+      setValidationNotice(
+        `${incompleteCount} incomplete filter ${
+          incompleteCount === 1 ? "condition was" : "conditions were"
+        } skipped. Enter a value to include ${incompleteCount === 1 ? "it" : "them"}.`
       );
+    } else {
+      setValidationNotice("");
+    }
 
-      return (
-        searchMatch &&
-        jobStageMatch &&
-        (!filters.company || candidate.currentCompany === filters.company) &&
-        (filters.minSalary === "" ||
-          candidate.expectedSalary >= Number(filters.minSalary)) &&
-        (filters.maxSalary === "" ||
-          candidate.expectedSalary <= Number(filters.maxSalary))
-      );
+    setAppliedSearch(searchInput);
+    setAppliedConditions(validConditions.map((rule) => ({ ...rule })));
+    setCurrentPage(1);
+    setSelectedIds(new Set());
+
+    if (navigateToTable) {
+      setPage("table");
+    } else {
+      showToast("success", "Filters applied.");
+    }
+    return true;
+  }
+
+  function handleEditAppliedToDraft() {
+    setSearchInput(appliedSearch);
+    setDraftConditions(appliedConditions.map((rule) => ({ ...rule })));
+    setValidationNotice("");
+    setFilterError("");
+    showToast("info", "Loaded active filters into the builder.");
+  }
+
+  function handleRemoveAppliedCondition(id) {
+    setAppliedConditions((prev) => prev.filter((item) => item.id !== id));
+    setDraftConditions((prev) => prev.filter((item) => item.id !== id));
+    setCurrentPage(1);
+    setSelectedIds(new Set());
+  }
+
+  function handleClearAppliedSearch() {
+    setAppliedSearch("");
+    setSearchInput("");
+    setCurrentPage(1);
+    setSelectedIds(new Set());
+  }
+
+  function handleClearReviewFilter() {
+    setAppliedReviewFilter("all");
+    setCurrentPage(1);
+    setSelectedIds(new Set());
+  }
+
+  function handleClearAllFilters() {
+    setSearchInput("");
+    setDraftConditions([]);
+    setAppliedSearch("");
+    setAppliedConditions([]);
+    setAppliedReviewFilter("all");
+    setValidationNotice("");
+    setFilterError("");
+    setCurrentPage(1);
+    setSelectedIds(new Set());
+  }
+
+  // Sorting & Pagination handlers
+  function handleSortChange(field) {
+    setSortConfig((prev) =>
+      prev.field === field
+        ? { field, direction: prev.direction === "asc" ? "desc" : "asc" }
+        : { field, direction: "asc" }
+    );
+    setCurrentPage(1);
+  }
+
+  function handleSortFieldSelect(field) {
+    setSortConfig((prev) => ({ ...prev, field }));
+    setCurrentPage(1);
+  }
+
+  function handleToggleSortDirection() {
+    setSortConfig((prev) => ({
+      ...prev,
+      direction: prev.direction === "asc" ? "desc" : "asc",
+    }));
+    setCurrentPage(1);
+  }
+
+  function handlePageSizeChange(nextSize) {
+    setPageSize(nextSize);
+    setCurrentPage(1);
+  }
+
+  // Selection handlers
+  const handleToggleSelect = useCallback((id) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
     });
+  }, []);
 
-    const compareField = (a, b, field) => {
-      if (field === "name") return a.name.localeCompare(b.name);
-      if (field === "date") return a.appliedDate.localeCompare(b.appliedDate);
-      if (field === "salary") return a.expectedSalary - b.expectedSalary;
-      if (field === "company") return a.currentCompany.localeCompare(b.currentCompany);
-      return 0;
-    };
+  const handleToggleSelectPage = useCallback(() => {
+    const pageIds = pagination.items.map((c) => c.id);
+    if (pageIds.length === 0) return;
 
-    result.sort((a, b) => {
-      const primary = compareField(a, b, sortBy);
-      const directedPrimary = sortDirection === "asc" ? primary : -primary;
-
-      if (directedPrimary !== 0 || secondarySortBy === "none") {
-        return directedPrimary;
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      const allSelected = pageIds.every((id) => next.has(id));
+      if (allSelected) {
+        pageIds.forEach((id) => next.delete(id));
+      } else {
+        pageIds.forEach((id) => next.add(id));
       }
-
-      const secondary = compareField(a, b, secondarySortBy);
-      return secondary || a.id - b.id;
+      return next;
     });
+  }, [pagination.items]);
 
-    return result;
-  }, [candidates, filters, search, sortBy, sortDirection, secondarySortBy]);
+  // Inline Editing handlers (single source of truth shared across Table & Profile Modal)
+  const handleOpenProfile = useCallback((candidate) => {
+    setProfileCandidateId(candidate.id);
+  }, []);
 
-  const draftPreviewCount = useMemo(() => {
-    return candidates.filter(candidate => {
-      const jobStageMatch = candidate.jobsAssociated.some(job =>
-        (!draftFilters.job || job.title === draftFilters.job) &&
-        (!draftFilters.stage || job.stage === draftFilters.stage)
+  const handleUpdateJobStage = useCallback(
+    (candidateId, jobId, nextStage) => {
+      setCandidates((prev) =>
+        prev.map((candidate) =>
+          candidate.id !== candidateId
+            ? candidate
+            : {
+                ...candidate,
+                jobsAssociated: candidate.jobsAssociated.map((job) =>
+                  job.jobId === jobId ? { ...job, currentStage: nextStage } : job
+                ),
+              }
+        )
       );
+      showToast("success", `Stage updated to ${nextStage}.`);
+    },
+    [showToast]
+  );
 
-      return (
-        jobStageMatch &&
-        (!draftFilters.company || candidate.currentCompany === draftFilters.company) &&
-        (draftFilters.minSalary === "" ||
-          candidate.expectedSalary >= Number(draftFilters.minSalary)) &&
-        (draftFilters.maxSalary === "" ||
-          candidate.expectedSalary <= Number(draftFilters.maxSalary))
+  const handleUpdateSalary = useCallback(
+    (candidateId, nextSalary) => {
+      setCandidates((prev) =>
+        prev.map((candidate) =>
+          candidate.id === candidateId
+            ? { ...candidate, expectedSalary: nextSalary }
+            : candidate
+        )
       );
-    }).length;
-  }, [candidates, draftFilters]);
-
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredCandidates.length / pageSize)
+      showToast("success", `Expected salary updated to ${formatSalary(nextSalary)}.`);
+    },
+    [showToast]
   );
 
-  const safePage = Math.min(pageNumber, totalPages);
-
-  const visibleCandidates = filteredCandidates.slice(
-    (safePage - 1) * pageSize,
-    safePage * pageSize
+  const handleToggleReviewed = useCallback(
+    (candidateId) => {
+      let nextStatus = false;
+      setCandidates((prev) =>
+        prev.map((candidate) => {
+          if (candidate.id !== candidateId) return candidate;
+          nextStatus = !candidate.reviewed;
+          return { ...candidate, reviewed: nextStatus };
+        })
+      );
+      showToast(
+        "success",
+        nextStatus ? "Candidate marked as reviewed." : "Candidate marked as unreviewed."
+      );
+    },
+    [showToast]
   );
 
-  const from = filteredCandidates.length
-    ? (safePage - 1) * pageSize + 1
-    : 0;
-
-  const to = Math.min(
-    safePage * pageSize,
-    filteredCandidates.length
-  );
-
-  const selectedCandidate = candidates.find(
-    candidate => candidate.id === profileId
-  );
-
-  const totalApplications = candidates.reduce(
-    (total, candidate) => total + candidate.jobsAssociated.length,
-    0
-  );
-
-  const reviewedCount = candidates.filter(
-    candidate => candidate.reviewed
-  ).length;
-
-  const pendingCount = candidates.length - reviewedCount;
-
-  const activeFilterCount = Object.values(filters).filter(
-    value => value !== ""
-  ).length;
-
-  const draftFilterCount = Object.values(draftFilters).filter(
-    value => value !== ""
-  ).length;
-
-  function applyFilters() {
-    const min = draftFilters.minSalary === ""
-      ? null
-      : Number(draftFilters.minSalary);
-
-    const max = draftFilters.maxSalary === ""
-      ? null
-      : Number(draftFilters.maxSalary);
-
-    if (
-      (min !== null && (!Number.isFinite(min) || min < 0)) ||
-      (max !== null && (!Number.isFinite(max) || max < 0))
-    ) {
-      setFilterError("Enter valid non-negative salary amounts.");
-      return;
+  // Bulk Actions (scoped strictly to targetJobId — never overwrites other jobs)
+  function handleBulkChangeStage(targetJobId, newStage) {
+    if (selectedIds.size === 0) {
+      showToast("error", "Select at least one candidate before applying a bulk action.");
+      return false;
     }
 
-    if (min !== null && max !== null && min > max) {
-      setFilterError("Minimum salary cannot exceed maximum salary.");
-      return;
+    if (!targetJobId || !newStage) {
+      showToast("error", "Select both a target job and a new stage.");
+      return false;
     }
 
-    setFilterError("");
-    setFilters({ ...draftFilters });
-    setPageNumber(1);
-    setSelected([]);
-    setExpandedJobs([]);
-    setExpandedEducation([]);
-    setCandidateView("table");
-    notify("Search completed. Matching candidates are displayed.");
-  }
+    const jobMeta = JOB_CATALOG.find((j) => j.jobId === targetJobId);
+    const jobLabel = jobMeta?.jobTitle ?? targetJobId;
 
-  function resetFilters() {
-    setDraftFilters({ ...EMPTY_FILTERS });
-    setFilters({ ...EMPTY_FILTERS });
-    setSearch("");
-    setFilterError("");
-    setPageNumber(1);
-    setSelected([]);
-    setExpandedJobs([]);
-    setExpandedEducation([]);
-  }
+    let updatedCount = 0;
+    let skippedCount = 0;
 
-  function updateStage(candidateId, jobId, newStage) {
-    setCandidates(previous =>
-      previous.map(candidate =>
-        candidate.id !== candidateId
-          ? candidate
-          : {
-              ...candidate,
-              jobsAssociated: candidate.jobsAssociated.map(job =>
-                job.id === jobId
-                  ? { ...job, stage: newStage }
-                  : job
-              )
-            }
-      )
+    setCandidates((prev) =>
+      prev.map((candidate) => {
+        if (!selectedIds.has(candidate.id)) return candidate;
+
+        const hasTargetJob = candidate.jobsAssociated.some(
+          (job) => job.jobId === targetJobId
+        );
+        if (!hasTargetJob) {
+          skippedCount += 1;
+          return candidate;
+        }
+
+        updatedCount += 1;
+        return {
+          ...candidate,
+          jobsAssociated: candidate.jobsAssociated.map((job) =>
+            job.jobId === targetJobId ? { ...job, currentStage: newStage } : job
+          ),
+        };
+      })
     );
 
-    notify("Candidate stage updated.");
+    if (updatedCount === 0) {
+      showToast(
+        "error",
+        `None of the selected candidates have an application for ${jobLabel}.`
+      );
+      return false;
+    }
+
+    setSelectedIds(new Set());
+    if (skippedCount > 0) {
+      showToast(
+        "info",
+        `Updated ${updatedCount} candidate(s) in ${jobLabel} to ${newStage}. Skipped ${skippedCount} without that job.`
+      );
+    } else {
+      showToast(
+        "success",
+        `Updated ${updatedCount} candidate(s) in ${jobLabel} to ${newStage}.`
+      );
+    }
+    return true;
   }
 
-  function saveSalary(candidateId) {
-    const raw = salaryDrafts[candidateId];
-
-    if (raw === undefined) return;
-
-    const amount = Number(raw);
-
-    if (
-      String(raw).trim() === "" ||
-      !Number.isFinite(amount) ||
-      amount < 0
-    ) {
-      setSalaryDrafts(previous => {
-        const updated = { ...previous };
-        delete updated[candidateId];
-        return updated;
-      });
-
-      notify("Invalid salary. Previous value retained.");
+  function handleBulkMarkReviewed() {
+    if (selectedIds.size === 0) {
+      showToast("error", "Select at least one candidate to mark as reviewed.");
       return;
     }
 
-    setCandidates(previous =>
-      previous.map(candidate =>
-        candidate.id === candidateId
-          ? { ...candidate, expectedSalary: amount }
-          : candidate
+    const count = selectedIds.size;
+    setCandidates((prev) =>
+      prev.map((candidate) =>
+        selectedIds.has(candidate.id) ? { ...candidate, reviewed: true } : candidate
       )
     );
+    setSelectedIds(new Set());
+    showToast("success", `Marked ${count} candidate(s) as reviewed.`);
+  }
 
-    setSalaryDrafts(previous => {
-      const updated = { ...previous };
-      delete updated[candidateId];
-      return updated;
+  function drillDownWithCondition(field, value) {
+    const rule = createFilterCondition(field, { operator: "is", value });
+    setSearchInput("");
+    setAppliedSearch("");
+    setAppliedReviewFilter("all");
+    setDraftConditions([rule]);
+    setAppliedConditions([rule]);
+    setValidationNotice("");
+    setFilterError("");
+    setCurrentPage(1);
+    setSelectedIds(new Set());
+    setPage("table");
+  }
+
+  function handleScheduleFromProfile(candidate) {
+    setDraftAppointment({
+      ...INITIAL_APPOINTMENT(),
+      candidateId: candidate.id,
+      job: candidate.jobsAssociated[0]?.jobTitle || "",
     });
-
-    notify("Expected salary updated.");
+    setProfileCandidateId(null);
+    setShowAppointmentForm(true);
+    setPage("schedule");
   }
 
-  function toggleSelection(id) {
-    setSelected(previous =>
-      previous.includes(id)
-        ? previous.filter(item => item !== id)
-        : [...previous, id]
-    );
-  }
-
-  function selectVisible() {
-    const ids = visibleCandidates.map(candidate => candidate.id);
-
-    const allSelected =
-      ids.length > 0 &&
-      ids.every(id => selected.includes(id));
-
-    setSelected(previous =>
-      allSelected
-        ? previous.filter(id => !ids.includes(id))
-        : [...new Set([...previous, ...ids])]
-    );
-  }
-
-  function bulkUpdateStage() {
-    if (!selected.length) {
-      notify("Select candidates first.");
-      return;
-    }
-
-    if (!bulkStage) {
-      notify("Choose a stage first.");
-      return;
-    }
-
-    setCandidates(previous =>
-      previous.map(candidate =>
-        selected.includes(candidate.id)
-          ? {
-              ...candidate,
-              jobsAssociated: candidate.jobsAssociated.map(job => ({
-                ...job,
-                stage: bulkStage
-              }))
-            }
-          : candidate
-      )
-    );
-
-    setSelected([]);
-    setBulkStage("");
-    notify("Selected candidates updated.");
-  }
-
-  function markReviewed(ids) {
-    if (!ids.length) {
-      notify("Select candidates first.");
-      return;
-    }
-
-    setCandidates(previous =>
-      previous.map(candidate =>
-        ids.includes(candidate.id)
-          ? { ...candidate, reviewed: true }
-          : candidate
-      )
-    );
-
-    setSelected(previous =>
-      previous.filter(id => !ids.includes(id))
-    );
-
-    notify(`${ids.length} candidate(s) marked as reviewed.`);
-  }
-
-  function toggleExpanded(setter, id) {
-    setter(previous =>
-      previous.includes(id)
-        ? previous.filter(item => item !== id)
-        : [...previous, id]
-    );
-  }
-
-  function createAppointment(event) {
-    event.preventDefault();
-
-    if (!appointment.candidateId || !appointment.job) {
-      notify("Select a candidate and job.");
-      return;
-    }
-
-    if (!appointment.interviewer.trim()) {
-      notify("Enter the interviewer name.");
-      return;
-    }
-
-    if (appointment.date < today()) {
-      notify("Choose a future date.");
-      return;
-    }
-
-    const newAppointment = {
-      ...appointment,
+  function handleCreateAppointment() {
+    const newAppt = {
+      ...draftAppointment,
       id: Date.now(),
-      candidateId: Number(appointment.candidateId)
     };
-
-    setAppointments(previous =>
-      [...previous, newAppointment].sort((a, b) =>
+    setAppointments((prev) =>
+      [...prev, newAppt].sort((a, b) =>
         `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`)
       )
     );
-
-    setAppointment({
-      candidateId: "",
-      job: "",
-      round: "Initial Screening",
-      date: today(),
-      time: "10:00",
-      interviewer: "",
-      notes: ""
-    });
-
+    setDraftAppointment(INITIAL_APPOINTMENT());
     setShowAppointmentForm(false);
-    notify("Interview scheduled.");
+    showToast("success", "Interview scheduled.");
   }
 
-  function deleteAppointment(id) {
-    setAppointments(previous =>
-      previous.filter(item => item.id !== id)
-    );
-
-    notify("Interview removed.");
+  function handleCancelAppointment(id) {
+    setAppointments((prev) => prev.filter((item) => item.id !== id));
+    showToast("info", "Scheduled interview removed.");
   }
 
-  const navigation = [
-    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { id: "candidates", label: "Candidates", icon: Users },
-    { id: "recruitment", label: "Recruitment", icon: BriefcaseBusiness },
-    { id: "schedule", label: "Schedule", icon: CalendarDays }
-  ];
-
-  // WELCOME PAGE
   if (page === "welcome") {
     return <Welcome onContinue={() => setPage("dashboard")} />;
   }
 
+  const meta = PAGE_META[page] || PAGE_META.dashboard;
+
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <button
-          className="brand brand-button"
-          onClick={() => setPage("dashboard")}
-        >
-          <span className="brand-mark"><Users /></span>
-          HireLoom
-        </button>
-
-        <p className="side-label">WORKSPACE</p>
-
-        <nav className="side-nav">
-          {navigation.map(item => {
-            const Icon = item.icon;
-
-            return (
-              <button
-                key={item.id}
-                className={`nav-link ${page === item.id ? "active" : ""}`}
-                onClick={() => setPage(item.id)}
-              >
-                <Icon size={18} />
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="sidebar-bottom">
-          <div className="sidebar-avatar">HR</div>
-          <div>
-            <strong>HR Manager</strong>
-            <span>Demo administrator</span>
-          </div>
-        </div>
-      </aside>
+      <Sidebar
+        activePage={page}
+        onNavigate={setPage}
+        totalCandidates={candidates.length}
+        filteredCount={sortedCandidates.length}
+        appliedFilterCount={appliedFilterCount}
+        scheduledCount={appointments.length}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+      />
 
       <main className="main-area">
         <header className="page-header">
-          <div>
-            <span className="eyebrow">RECRUITMENT WORKSPACE</span>
-            <h1>
-              {page === "dashboard" && "Dashboard"}
-              {page === "candidates" && "Candidate Management"}
-              {page === "recruitment" && "Recruitment Overview"}
-              {page === "schedule" && "Interview Schedule"}
-            </h1>
-            <p>
-              {page === "dashboard" && "A quick view of your candidate pipeline."}
-              {page === "candidates" && "Search, filter, review and update candidates."}
-              {page === "recruitment" && "Track applications across different job roles."}
-              {page === "schedule" && "Plan and manage candidate interviews."}
-            </p>
+          <div className="page-header-left">
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+            >
+              <Menu size={20} />
+            </button>
+            <div>
+              <span className="eyebrow">{meta.eyebrow}</span>
+              <h1>{meta.title}</h1>
+              <p>{meta.description}</p>
+            </div>
           </div>
 
-          <div className="header-user">
-            <div className="user-avatar">HR</div>
-            <div><strong>HR Manager</strong><span>Administrator</span></div>
+          <div className="header-right-tools">
+            {(page === "filter" || page === "table") && (
+              <div className="view-switcher" role="tablist" aria-label="Candidate workspace views">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={page === "filter"}
+                  className={`view-tab ${page === "filter" ? "is-active" : ""}`}
+                  onClick={() => setPage("filter")}
+                >
+                  Filter View
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={page === "table"}
+                  className={`view-tab ${page === "table" ? "is-active" : ""}`}
+                  onClick={() => setPage("table")}
+                >
+                  Data Table View
+                </button>
+              </div>
+            )}
+
+            <div className="header-user">
+              <div className="user-avatar">HR</div>
+              <div>
+                <strong>Hiring Lead</strong>
+                <span>Talent Operations</span>
+              </div>
+            </div>
           </div>
         </header>
 
-        {/* DASHBOARD */}
         {page === "dashboard" && (
-          <section className="page-stack">
-            <div className="welcome-banner">
-              <div>
-                <span className="eyebrow">YOUR HIRING WORKSPACE</span>
-                <h2>Good hiring starts with a clear picture.</h2>
-                <p>
-                  Review your candidate pipeline and keep applications
-                  moving forward.
-                </p>
-                <button
-                  className="btn btn-primary"
-                  onClick={() => {
-                    setCandidateView("filter");
-                    setPage("candidates");
-                  }}
-                >
-                  Manage Candidates
-                </button>
-              </div>
-              <Users size={55} />
-            </div>
-
-            <div className="stats-grid">
-              <Stat label="Total Candidates" value={candidates.length} />
-              <Stat label="Total Job Applications" value={totalApplications} />
-              <Stat label="Pending Review" value={pendingCount} />
-              <Stat label="Reviewed" value={reviewedCount} />
-            </div>
-
-            <section className="panel">
-              <div className="section-heading">
-                <div>
-                  <h2>Application pipeline</h2>
-                  <p>Job applications at each recruitment stage</p>
-                </div>
-                <button
-                  className="text-btn"
-                  onClick={() => setPage("recruitment")}
-                >
-                  View recruitment
-                </button>
-              </div>
-
-              {STAGES.map(stage => {
-                const count = candidates.reduce(
-                  (total, candidate) =>
-                    total + candidate.jobsAssociated.filter(
-                      job => job.stage === stage
-                    ).length,
-                  0
-                );
-
-                return (
-                  <div className="stage-row" key={stage}>
-                    <span>{stage}</span>
-                    <div className="stage-track">
-                      <i style={{
-                        width: `${totalApplications ? count / totalApplications * 100 : 0}%`
-                      }} />
-                    </div>
-                    <strong>{count}</strong>
-                  </div>
-                );
-              })}
-            </section>
-          </section>
+          <DashboardOverview
+            candidates={candidates}
+            onDrillDownStage={(stage) => drillDownWithCondition("currentStage", stage)}
+            onDrillDownJob={(jobTitle) => drillDownWithCondition("job", jobTitle)}
+            onOpenFilterView={() => setPage("filter")}
+            onOpenDataTable={() => setPage("table")}
+            onOpenProfile={handleOpenProfile}
+          />
         )}
 
-        {/* CANDIDATES */}
-        {page === "candidates" && (
-          <section className="page-stack">
-            <div className="view-switch">
-              <div>
-                <button
-                  className={`btn ${candidateView === "filter" ? "btn-primary" : "btn-outline"}`}
-                  onClick={() => setCandidateView("filter")}
-                >
-                  <Filter size={16} /> Filter View
-                </button>
-
-                <button
-                  className={`btn ${candidateView === "table" ? "btn-primary" : "btn-outline"}`}
-                  onClick={() => setCandidateView("table")}
-                >
-                  <Users size={16} /> Data Table View
-                </button>
-              </div>
-
-              {candidateView === "table" && (
-                <div className="search-field">
-                  <Search size={17} />
-                  <input
-                    placeholder="Search candidates..."
-                    value={search}
-                    onChange={event => {
-                      setSearch(event.target.value);
-                      setPageNumber(1);
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* FILTER VIEW */}
-            {candidateView === "filter" && (
-              <section className="panel filter-panel">
-                <div className="section-heading">
-                  <div>
-                    <span className="eyebrow">REFINE RESULTS</span>
-                    <h2>Advanced Filters</h2>
-                    <p>Combine multiple criteria to find matching candidates.</p>
-                  </div>
-
-                  <span className="filter-count">
-                    {draftFilterCount} selected
-                  </span>
-                </div>
-
-                <div className="filter-grid">
-                  <Field label="Job">
-                    <select
-                      value={draftFilters.job}
-                      onChange={e => setDraftFilters(p => ({
-                        ...p, job: e.target.value
-                      }))}
-                    >
-                      <option value="">All Jobs</option>
-                      {JOBS.map(job => <option key={job}>{job}</option>)}
-                    </select>
-                  </Field>
-
-                  <Field label="Current Stage">
-                    <select
-                      value={draftFilters.stage}
-                      onChange={e => setDraftFilters(p => ({
-                        ...p, stage: e.target.value
-                      }))}
-                    >
-                      <option value="">All Stages</option>
-                      {STAGES.map(stage => <option key={stage}>{stage}</option>)}
-                    </select>
-                  </Field>
-
-                  <Field label="Current Company">
-                    <select
-                      value={draftFilters.company}
-                      onChange={e => setDraftFilters(p => ({
-                        ...p, company: e.target.value
-                      }))}
-                    >
-                      <option value="">All Companies</option>
-                      {COMPANIES.map(company => (
-                        <option key={company}>{company}</option>
-                      ))}
-                    </select>
-                  </Field>
-
-                  <Field label="Minimum Expected Salary (₹)">
-                    <input
-                      type="number"
-                      min="0"
-                      placeholder="Minimum salary"
-                      value={draftFilters.minSalary}
-                      onChange={e => setDraftFilters(p => ({
-                        ...p, minSalary: e.target.value
-                      }))}
-                    />
-                  </Field>
-
-                  <Field label="Maximum Expected Salary (₹)">
-                    <input
-                      type="number"
-                      min="0"
-                      placeholder="Maximum salary"
-                      value={draftFilters.maxSalary}
-                      onChange={e => setDraftFilters(p => ({
-                        ...p, maxSalary: e.target.value
-                      }))}
-                    />
-                  </Field>
-                </div>
-
-                <div className="filter-preview">
-                  <div className="filter-preview-icon"><Users size={20} /></div>
-                  <div className="filter-preview-copy">
-                    <span>LIVE MATCHING PREVIEW</span>
-                    <strong>{draftPreviewCount.toLocaleString("en-IN")} candidates match</strong>
-                    <p>Preview updates as you change criteria. Select Done / Search to apply your filters.</p>
-                  </div>
-                </div>
-
-                {filterError && <p className="error-text">{filterError}</p>}
-
-                <div className="filter-actions">
-                  <button className="btn btn-outline" onClick={resetFilters}>
-                    <RotateCcw size={16} /> Reset
-                  </button>
-                  <button className="btn btn-primary" onClick={applyFilters}>
-                    <Search size={16} /> Done / Search
-                  </button>
-                </div>
-              </section>
-            )}
-
-            {/* DATA TABLE VIEW */}
-            {candidateView === "table" && (
-              <section className="panel table-panel">
-                <div className="section-heading table-heading">
-                  <div>
-                    <h2>Candidate Results</h2>
-                    <p>
-                      {filteredCandidates.length.toLocaleString("en-IN")} matching candidate(s)
-                      {activeFilterCount > 0 &&
-                        ` · ${activeFilterCount} filters active`}
-                    </p>
-                  </div>
-
-                  <div className="sort-control">
-                    <label>Sort by</label>
-                    <select
-                      value={sortBy}
-                      onChange={e => {
-                        setSortBy(e.target.value);
-                        setPageNumber(1);
-                      }}
-                    >
-                      <option value="name">Name</option>
-                      <option value="date">Applied Date</option>
-                      <option value="salary">Expected Salary</option>
-                    </select>
-
-                    <label className="secondary-sort-label" htmlFor="secondary-sort">Then by</label>
-                    <select
-                      id="secondary-sort"
-                      value={secondarySortBy}
-                      onChange={e => {
-                        setSecondarySortBy(e.target.value);
-                        setPageNumber(1);
-                      }}
-                    >
-                      <option value="none">No secondary sort</option>
-                      <option value="name">Name</option>
-                      <option value="date">Applied Date</option>
-                      <option value="salary">Expected Salary</option>
-                      <option value="company">Company</option>
-                    </select>
-
-                    <button
-                      className="icon-btn"
-                      onClick={() => setSortDirection(p =>
-                        p === "asc" ? "desc" : "asc"
-                      )}
-                      aria-label="Change sort direction"
-                    >
-                      {sortDirection === "asc"
-                        ? <ChevronUp size={16} />
-                        : <ChevronDown size={16} />}
-                    </button>
-                  </div>
-                </div>
-
-                {activeFilterCount > 0 && (
-                  <div className="active-filters">
-                    <strong>Applied filters:</strong>
-                    {Object.entries(filters)
-                      .filter(([, value]) => value !== "")
-                      .map(([key, value]) => (
-                        <span className="filter-chip" key={key}>
-                          {key}: {value}
-                          <button
-                            type="button"
-                            aria-label={`Remove ${key} filter`}
-                            onClick={() => {
-                              const next = { ...filters, [key]: "" };
-                              setFilters(next);
-                              setDraftFilters(next);
-                              setPageNumber(1);
-                            }}
-                          ><X size={12} /></button>
-                        </span>
-                      ))}
-                    <button
-                      className="text-btn"
-                      onClick={() => {
-                        resetFilters();
-                        setCandidateView("filter");
-                      }}
-                    >
-                      Clear filters
-                    </button>
-                  </div>
-                )}
-
-                {selected.length > 0 && (
-                  <div className="bulk-bar">
-                    <strong>{selected.length} selected</strong>
-
-                    <select
-                      value={bulkStage}
-                      onChange={e => setBulkStage(e.target.value)}
-                    >
-                      <option value="">Choose new stage</option>
-                      {STAGES.map(stage => (
-                        <option key={stage}>{stage}</option>
-                      ))}
-                    </select>
-
-                    <button className="btn btn-primary" onClick={bulkUpdateStage}>
-                      Change Stage
-                    </button>
-
-                    <button
-                      className="btn btn-outline"
-                      onClick={() => markReviewed(selected)}
-                    >
-                      Mark Reviewed
-                    </button>
-
-                    <button
-                      className="text-btn"
-                      onClick={() => setSelected([])}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                )}
-
-                <div className="table-wrap">
-                  <table className="candidate-table">
-                    <thead>
-                      <tr>
-                        <th>
-                          <input
-                            type="checkbox"
-                            checked={
-                              visibleCandidates.length > 0 &&
-                              visibleCandidates.every(c => selected.includes(c.id))
-                            }
-                            onChange={selectVisible}
-                            aria-label="Select visible candidates"
-                          />
-                        </th>
-                        <th>Candidate</th>
-                        <th>Mobile</th>
-                        <th>Jobs / Stage</th>
-                        <th>Company</th>
-                        <th>Education</th>
-                        <th>Applied Date</th>
-                        <th>Expected Salary</th>
-                        <th>Review Status</th>
-                        <th>Profile</th>
-                      </tr>
-                    </thead>
-
-                    <tbody>
-                      {visibleCandidates.map(candidate => {
-                        const jobsOpen = expandedJobs.includes(candidate.id);
-                        const educationOpen = expandedEducation.includes(candidate.id);
-
-                        const orderedJobs = getOrderedJobs(
-                          candidate.jobsAssociated,
-                          filters
-                        );
-
-                        const displayedJobs = jobsOpen
-                          ? orderedJobs
-                          : orderedJobs.slice(0, 1);
-
-                        return (
-                          <tr key={candidate.id}>
-                            <td>
-                              <input
-                                type="checkbox"
-                                checked={selected.includes(candidate.id)}
-                                onChange={() => toggleSelection(candidate.id)}
-                                aria-label={`Select ${candidate.name}`}
-                              />
-                            </td>
-
-                            <td>
-                              <button
-                                className="candidate-link"
-                                onClick={() => setProfileId(candidate.id)}
-                              >
-                                <strong>{candidate.name}</strong>
-                                <span>{candidate.email}</span>
-                              </button>
-                            </td>
-
-                            <td>{candidate.mobile}</td>
-
-                            <td>
-                              <div className="multi-list">
-                                {displayedJobs.map(job => (
-                                  <div className="job-entry" key={job.id}>
-                                    <strong>{job.title}</strong>
-                                    <select
-                                      value={job.stage}
-                                      onChange={e => updateStage(
-                                        candidate.id,
-                                        job.id,
-                                        e.target.value
-                                      )}
-                                      aria-label={`Stage for ${job.title}`}
-                                    >
-                                      {STAGES.map(stage => (
-                                        <option key={stage}>{stage}</option>
-                                      ))}
-                                    </select>
-                                  </div>
-                                ))}
-
-                                {orderedJobs.length > 1 && (
-                                  <button
-                                    className="text-btn"
-                                    onClick={() => toggleExpanded(
-                                      setExpandedJobs,
-                                      candidate.id
-                                    )}
-                                  >
-                                    {jobsOpen
-                                      ? "View Less"
-                                      : `View More (+${orderedJobs.length - 1})`}
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-
-                            <td>{candidate.currentCompany}</td>
-
-                            <td>
-                              <div className="multi-list">
-                                {(educationOpen
-                                  ? candidate.education
-                                  : candidate.education.slice(0, 1)
-                                ).map((education, index) => (
-                                  <div className="education-entry" key={index}>
-                                    <strong>{education.degree}</strong>
-                                    <span>{education.college}</span>
-                                  </div>
-                                ))}
-
-                                {candidate.education.length > 1 && (
-                                  <button
-                                    className="text-btn"
-                                    onClick={() => toggleExpanded(
-                                      setExpandedEducation,
-                                      candidate.id
-                                    )}
-                                  >
-                                    {educationOpen ? "View Less" : "View More"}
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-
-                            <td>{dateLabel(candidate.appliedDate)}</td>
-
-                            <td>
-                              <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                                <span style={{ color: "#64748b" }}>₹</span>
-                                <input
-                                  className="salary-edit"
-                                  type="number"
-                                  min="0"
-                                  value={
-                                    salaryDrafts[candidate.id] !== undefined
-                                      ? salaryDrafts[candidate.id]
-                                      : candidate.expectedSalary
-                                  }
-                                  onChange={e => setSalaryDrafts(p => ({
-                                    ...p,
-                                    [candidate.id]: e.target.value
-                                  }))}
-                                  onBlur={() => saveSalary(candidate.id)}
-                                  onKeyDown={e => {
-                                    if (e.key === "Enter") {
-                                      e.currentTarget.blur();
-                                    }
-                                  }}
-                                  aria-label={`Expected salary for ${candidate.name}`}
-                                />
-                              </div>
-                              <span style={{ fontSize: "11px", color: "#64748b" }}>
-                                {money(candidate.expectedSalary)}
-                              </span>
-                            </td>
-
-                            <td>
-                              <button
-                                className={`review-toggle ${candidate.reviewed ? "done" : ""}`}
-                                onClick={() => markReviewed([candidate.id])}
-                              >
-                                {candidate.reviewed
-                                  ? "Reviewed"
-                                  : "Mark Reviewed"}
-                              </button>
-                            </td>
-
-                            <td>
-                              <button
-                                className="icon-btn"
-                                onClick={() => setProfileId(candidate.id)}
-                                aria-label={`View ${candidate.name}`}
-                              >
-                                <Eye size={16} />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-
-                  {visibleCandidates.length === 0 && (
-                    <div className="empty-state">
-                      <Search size={30} />
-                      <h3>No candidates found</h3>
-                      <p>Try changing your search or filter criteria.</p>
-                      <button
-                        className="btn btn-outline"
-                        onClick={() => {
-                          resetFilters();
-                          setCandidateView("filter");
-                        }}
-                      >
-                        Clear filters
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <div className="table-footer">
-                  <span>
-                    Showing {from.toLocaleString("en-IN")} to {to.toLocaleString("en-IN")} of{" "}
-                    {filteredCandidates.length.toLocaleString("en-IN")} candidates
-                    {" · "}
-                    {selected.length.toLocaleString("en-IN")} selected
-                  </span>
-
-                  <div className="pagination">
-                    <label>
-                      Rows
-                      <select
-                        value={pageSize}
-                        onChange={e => {
-                          setPageSize(Number(e.target.value));
-                          setPageNumber(1);
-                        }}
-                      >
-                        <option value={10}>10</option>
-                        <option value={25}>25</option>
-                        <option value={50}>50</option>
-                      </select>
-                    </label>
-
-                    <button
-                      disabled={safePage <= 1}
-                      onClick={() => setPageNumber(p => Math.max(1, p - 1))}
-                      aria-label="Previous page"
-                    >
-                      <ChevronLeft size={16} />
-                    </button>
-
-                    <span>Page {safePage} of {totalPages}</span>
-
-                    <button
-                      disabled={safePage >= totalPages}
-                      onClick={() => setPageNumber(p => Math.min(totalPages, p + 1))}
-                      aria-label="Next page"
-                    >
-                      <ChevronRight size={16} />
-                    </button>
-                  </div>
-                </div>
-              </section>
-            )}
-          </section>
+        {page === "filter" && (
+          <FilterBuilder
+            searchInput={searchInput}
+            onSearchInputChange={setSearchInput}
+            draftConditions={draftConditions}
+            appliedConditions={appliedConditions}
+            appliedSearch={appliedSearch}
+            appliedReviewFilter={appliedReviewFilter}
+            totalCandidates={candidates.length}
+            matchingCount={sortedCandidates.length}
+            validationNotice={validationNotice}
+            filterError={filterError}
+            onAddCondition={handleAddCondition}
+            onUpdateCondition={handleUpdateCondition}
+            onSetAllCombinators={handleSetAllCombinators}
+            onRemoveCondition={handleRemoveCondition}
+            onApplyFilters={() => commitFilters(false)}
+            onApplyAndViewTable={() => commitFilters(true)}
+            onEditAppliedToDraft={handleEditAppliedToDraft}
+            onRemoveAppliedCondition={handleRemoveAppliedCondition}
+            onClearAppliedSearch={handleClearAppliedSearch}
+            onClearReviewFilter={handleClearReviewFilter}
+            onClearAllFilters={handleClearAllFilters}
+            onOpenDataTable={() => setPage("table")}
+          />
         )}
 
-        {/* RECRUITMENT */}
+        {page === "table" && (
+          <DataTableView
+            candidates={sortedCandidates}
+            totalDatasetCount={candidates.length}
+            appliedSearch={appliedSearch}
+            appliedConditions={appliedConditions}
+            appliedReviewFilter={appliedReviewFilter}
+            sortConfig={sortConfig}
+            pageSize={pageSize}
+            pagination={pagination}
+            selectedIds={selectedIds}
+            onSortChange={handleSortChange}
+            onSortFieldSelect={handleSortFieldSelect}
+            onToggleSortDirection={handleToggleSortDirection}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={handlePageSizeChange}
+            onToggleSelect={handleToggleSelect}
+            onToggleSelectPage={handleToggleSelectPage}
+            onClearSelection={() => setSelectedIds(new Set())}
+            onBulkChangeStage={handleBulkChangeStage}
+            onBulkMarkReviewed={handleBulkMarkReviewed}
+            onUpdateJobStage={handleUpdateJobStage}
+            onUpdateSalary={handleUpdateSalary}
+            onOpenProfile={handleOpenProfile}
+            onRemoveAppliedCondition={handleRemoveAppliedCondition}
+            onClearAppliedSearch={handleClearAppliedSearch}
+            onClearReviewFilter={handleClearReviewFilter}
+            onClearAllFilters={handleClearAllFilters}
+            onOpenFilterView={() => setPage("filter")}
+          />
+        )}
+
         {page === "recruitment" && (
-          <section className="page-stack">
-            <div className="panel">
-              <h2>Job-wise recruitment progress</h2>
-              <p className="muted">
-                Counts are calculated from candidate job associations.
-              </p>
-            </div>
-
-            <div className="job-grid">
-              {JOBS.map(job => {
-                const applications = candidates.flatMap(candidate =>
-                  candidate.jobsAssociated
-                    .filter(item => item.title === job)
-                    .map(item => ({ ...item, candidate }))
-                );
-
-                return (
-                  <article className="job-card" key={job}>
-                    <span className="job-icon">
-                      <BriefcaseBusiness />
-                    </span>
-
-                    <h3>{job}</h3>
-
-                    <strong className="job-total">
-                      {applications.length.toLocaleString("en-IN")}
-                    </strong>
-                    <span className="muted">Applications</span>
-
-                    <div className="job-stage-list">
-                      {STAGES.map(stage => (
-                        <div key={stage}>
-                          <span>{stage}</span>
-                          <strong>
-                            {applications.filter(
-                              item => item.stage === stage
-                            ).length}
-                          </strong>
-                        </div>
-                      ))}
-                    </div>
-
-                    <button
-                      className="btn btn-outline btn-full"
-                      onClick={() => {
-                        setDraftFilters({ ...EMPTY_FILTERS, job });
-                        setFilters({ ...EMPTY_FILTERS, job });
-                        setSearch("");
-                        setPageNumber(1);
-                        setSelected([]);
-                        setExpandedJobs([]);
-                        setCandidateView("table");
-                        setPage("candidates");
-                      }}
-                    >
-                      View Candidates
-                    </button>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
+          <JobsPipelineView
+            candidates={candidates}
+            onOpenJobInTable={(jobTitle) => drillDownWithCondition("job", jobTitle)}
+          />
         )}
 
-        {/* SCHEDULE */}
         {page === "schedule" && (
-          <section className="page-stack">
-            <div className="section-heading">
-              <div>
-                <h2>Interview Schedule</h2>
-                <p>Create and manage candidate interviews.</p>
-              </div>
-
-              <button
-                className="btn btn-primary"
-                onClick={() => setShowAppointmentForm(!showAppointmentForm)}
-              >
-                <Plus size={16} /> Schedule Interview
-              </button>
-            </div>
-
-            {showAppointmentForm && (
-              <form className="panel" onSubmit={createAppointment}>
-                <h2>New Interview</h2>
-
-                <div className="filter-grid">
-                  <Field label="Candidate">
-                    <select
-                      required
-                      value={appointment.candidateId}
-                      onChange={e => setAppointment(p => ({
-                        ...p,
-                        candidateId: e.target.value,
-                        job: ""
-                      }))}
-                    >
-                      <option value="">Select candidate</option>
-                      {candidates.map(candidate => (
-                        <option key={candidate.id} value={candidate.id}>
-                          {candidate.name} — {candidate.email}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-
-                  <Field label="Job">
-                    <select
-                      required
-                      value={appointment.job}
-                      onChange={e => setAppointment(p => ({
-                        ...p,
-                        job: e.target.value
-                      }))}
-                    >
-                      <option value="">Select job</option>
-                      {candidates.find(
-                        c => c.id === Number(appointment.candidateId)
-                      )?.jobsAssociated.map(job => (
-                        <option key={job.id}>{job.title}</option>
-                      ))}
-                    </select>
-                  </Field>
-
-                  <Field label="Interview Round">
-                    <select
-                      value={appointment.round}
-                      onChange={e => setAppointment(p => ({
-                        ...p,
-                        round: e.target.value
-                      }))}
-                    >
-                      <option>Initial Screening</option>
-                      <option>Technical Interview</option>
-                      <option>HR Interview</option>
-                      <option>Final Discussion</option>
-                    </select>
-                  </Field>
-
-                  <Field label="Interview Date">
-                    <input
-                      type="date"
-                      min={today()}
-                      required
-                      value={appointment.date}
-                      onChange={e => setAppointment(p => ({
-                        ...p,
-                        date: e.target.value
-                      }))}
-                    />
-                  </Field>
-
-                  <Field label="Interview Time">
-                    <input
-                      type="time"
-                      required
-                      value={appointment.time}
-                      onChange={e => setAppointment(p => ({
-                        ...p,
-                        time: e.target.value
-                      }))}
-                    />
-                  </Field>
-
-                  <Field label="Interviewer">
-                    <input
-                      required
-                      value={appointment.interviewer}
-                      onChange={e => setAppointment(p => ({
-                        ...p,
-                        interviewer: e.target.value
-                      }))}
-                      placeholder="Interviewer name"
-                    />
-                  </Field>
-
-                  <Field label="Notes">
-                    <input
-                      value={appointment.notes}
-                      onChange={e => setAppointment(p => ({
-                        ...p,
-                        notes: e.target.value
-                      }))}
-                      placeholder="Optional notes"
-                    />
-                  </Field>
-                </div>
-
-                <div className="filter-actions">
-                  <button
-                    type="button"
-                    className="btn btn-outline"
-                    onClick={() => setShowAppointmentForm(false)}
-                  >
-                    Cancel
-                  </button>
-
-                  <button className="btn btn-primary" type="submit">
-                    Save Interview
-                  </button>
-                </div>
-              </form>
-            )}
-
-            <section className="panel">
-              <h2>Scheduled Interviews</h2>
-
-              {appointments.length === 0 ? (
-                <p className="empty-state">No interviews scheduled yet.</p>
-              ) : (
-                appointments.map(item => {
-                  const candidate = candidates.find(
-                    c => c.id === item.candidateId
-                  );
-
-                  return (
-                    <article className="schedule-card" key={item.id}>
-                      <div>
-                        <h3>{item.round}</h3>
-                        <p>{candidate?.name} — {item.job}</p>
-                        <p>{dateLabel(item.date)} · {item.time}</p>
-                        <p>Interviewer: {item.interviewer}</p>
-                        {item.notes && <p>{item.notes}</p>}
-                      </div>
-
-                      <button
-                        className="icon-btn"
-                        onClick={() => deleteAppointment(item.id)}
-                        aria-label="Cancel interview"
-                      >
-                        <X size={17} />
-                      </button>
-                    </article>
-                  );
-                })
-              )}
-            </section>
-          </section>
+          <InterviewScheduleView
+            candidates={candidates}
+            appointments={appointments}
+            draftAppointment={draftAppointment}
+            showForm={showAppointmentForm}
+            onToggleForm={setShowAppointmentForm}
+            onChangeDraft={setDraftAppointment}
+            onCreateAppointment={handleCreateAppointment}
+            onCancelAppointment={handleCancelAppointment}
+            onOpenProfile={handleOpenProfile}
+          />
         )}
       </main>
 
-      {/* CANDIDATE PROFILE */}
-      {selectedCandidate && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setProfileId(null)}
-        >
-          <section
-            className="profile-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${selectedCandidate.name} candidate profile`}
-            onClick={e => e.stopPropagation()}
-          >
-            <button
-              className="modal-close"
-              onClick={() => setProfileId(null)}
-              aria-label="Close candidate profile"
-            >
-              <X />
-            </button>
-
-            <h2>{selectedCandidate.name}</h2>
-            <p><Mail size={15} /> {selectedCandidate.email}</p>
-            <p><Phone size={15} /> {selectedCandidate.mobile}</p>
-            <p>Company: {selectedCandidate.currentCompany}</p>
-            <p>Applied: {dateLabel(selectedCandidate.appliedDate)}</p>
-            <p>Expected Salary: {money(selectedCandidate.expectedSalary)}</p>
-            <p>
-              Review Status: {selectedCandidate.reviewed
-                ? "Reviewed"
-                : "Pending Review"}
-            </p>
-
-            <h3>Associated Jobs</h3>
-            {getOrderedJobs(selectedCandidate.jobsAssociated, filters).map(job => (
-              <div className="profile-job" key={job.id}>
-                <strong>{job.title}</strong>
-                <select
-                  value={job.stage}
-                  onChange={e => updateStage(
-                    selectedCandidate.id,
-                    job.id,
-                    e.target.value
-                  )}
-                >
-                  {STAGES.map(stage => (
-                    <option key={stage}>{stage}</option>
-                  ))}
-                </select>
-              </div>
-            ))}
-
-            <h3>Education</h3>
-            {selectedCandidate.education.map((education, index) => (
-              <p key={index}>
-                {education.degree} — {education.college}
-              </p>
-            ))}
-
-            <div className="filter-actions">
-              <button
-                className="btn btn-outline"
-                onClick={() => markReviewed([selectedCandidate.id])}
-              >
-                Mark Reviewed
-              </button>
-
-              <button
-                className="btn btn-primary"
-                onClick={() => {
-                  setAppointment(p => ({
-                    ...p,
-                    candidateId: String(selectedCandidate.id)
-                  }));
-                  setProfileId(null);
-                  setPage("schedule");
-                  setShowAppointmentForm(true);
-                }}
-              >
-                Schedule Interview
-              </button>
-            </div>
-          </section>
-        </div>
+      {profileCandidate && (
+        <CandidateProfileModal
+          candidate={profileCandidate}
+          appliedConditions={appliedConditions}
+          appointments={appointments}
+          onClose={() => setProfileCandidateId(null)}
+          onUpdateJobStage={handleUpdateJobStage}
+          onUpdateSalary={handleUpdateSalary}
+          onToggleReviewed={handleToggleReviewed}
+          onScheduleInterview={handleScheduleFromProfile}
+        />
       )}
 
-      {message && <div className="toast">{message}</div>}
+      <ToastNotification toast={toast} onDismiss={() => setToast(null)} />
     </div>
-  );
-}
-
-function Stat({ label, value }) {
-  return (
-    <article className="stat-card">
-      <span>{label}</span>
-      <strong>{value.toLocaleString("en-IN")}</strong>
-    </article>
-  );
-}
-
-function Field({ label, children }) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      {children}
-    </label>
   );
 }

@@ -1,17 +1,18 @@
 import { useMemo } from "react";
 import { ArrowRight, BriefcaseBusiness } from "lucide-react";
-import { JOBS, STAGES } from "../data/mockCandidates";
+import { APPLICATION_STAGES, JOB_CATALOG } from "../data/mockCandidates.js";
 
 export default function JobsPipelineView({ candidates, onOpenJobInTable }) {
   const jobStats = useMemo(() => {
-    const map = JOBS.reduce((acc, title) => {
-      acc[title] = {
-        title,
+    const map = JOB_CATALOG.reduce((acc, job) => {
+      acc[job.jobTitle] = {
+        jobId: job.jobId,
+        title: job.jobTitle,
         candidateCount: 0,
-        stages: STAGES.reduce((sAcc, stage) => {
+        stages: APPLICATION_STAGES.reduce((sAcc, stage) => {
           sAcc[stage] = 0;
           return sAcc;
-        }, {})
+        }, {}),
       };
       return acc;
     }, {});
@@ -19,53 +20,69 @@ export default function JobsPipelineView({ candidates, onOpenJobInTable }) {
     for (const c of candidates) {
       const seenJobs = new Set();
       for (const job of c.jobsAssociated) {
-        const entry = map[job.title];
+        const entry = map[job.jobTitle];
         if (!entry) continue;
-        if (!seenJobs.has(job.title)) {
+        if (!seenJobs.has(job.jobTitle)) {
           entry.candidateCount += 1;
-          seenJobs.add(job.title);
+          seenJobs.add(job.jobTitle);
         }
-        if (entry.stages[job.stage] !== undefined) {
-          entry.stages[job.stage] += 1;
+        if (entry.stages[job.currentStage] !== undefined) {
+          entry.stages[job.currentStage] += 1;
         }
       }
     }
 
-    return JOBS.map((title) => map[title]);
+    return JOB_CATALOG.map((j) => map[j.jobTitle]);
   }, [candidates]);
 
   return (
-    <section className="job-grid" aria-label="Job role pipelines">
-      {jobStats.map((job) => (
-        <article className="job-card" key={job.title}>
-          <div className="job-card-top">
-            <BriefcaseBusiness size={20} className="job-icon" />
-            <span className="job-pill">Active Role</span>
+    <div className="page-stack">
+      <section className="panel">
+        <div className="section-heading" style={{ marginBottom: 0 }}>
+          <div>
+            <h2>Job-wise Recruitment Progress</h2>
+            <p>Live application counts calculated from candidate job associations.</p>
           </div>
-          <h3>{job.title}</h3>
-          <strong className="job-total">
-            {job.candidateCount.toLocaleString("en-IN")} candidates
-          </strong>
+        </div>
+      </section>
 
-          <div className="job-stage-list">
-            {STAGES.map((stage) => (
-              <div key={stage}>
-                <span>{stage}</span>
-                <b>{job.stages[stage].toLocaleString("en-IN")}</b>
-              </div>
-            ))}
-          </div>
+      <section className="job-grid" aria-label="Job role pipelines">
+        {jobStats.map((job) => (
+          <article className="job-card" key={job.jobId}>
+            <div className="job-card-top">
+              <span className="job-icon">
+                <BriefcaseBusiness size={18} />
+              </span>
+              <span className="job-pill">{job.jobId}</span>
+            </div>
 
-          <button
-            type="button"
-            className="btn btn-outline btn-full"
-            onClick={() => onOpenJobInTable(job.title)}
-          >
-            View in Candidate Table
-            <ArrowRight size={14} />
-          </button>
-        </article>
-      ))}
-    </section>
+            <h3>{job.title}</h3>
+            <strong className="job-total tabular-nums">
+              {job.candidateCount.toLocaleString("en-IN")} candidates
+            </strong>
+
+            <div className="job-stage-list">
+              {APPLICATION_STAGES.map((stage) => (
+                <div key={stage}>
+                  <span>{stage}</span>
+                  <strong className="tabular-nums">
+                    {job.stages[stage].toLocaleString("en-IN")}
+                  </strong>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-full"
+              onClick={() => onOpenJobInTable(job.title)}
+            >
+              View in Candidate Table
+              <ArrowRight size={14} />
+            </button>
+          </article>
+        ))}
+      </section>
+    </div>
   );
 }

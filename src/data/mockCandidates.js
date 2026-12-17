@@ -1,30 +1,32 @@
-export const JOBS = [
-  "Frontend Developer",
-  "Backend Developer",
-  "Full Stack Developer",
-  "Java Developer",
-  "Software Engineer",
-  "UI/UX Designer",
-  "Data Analyst",
-  "QA Engineer"
+export const TOTAL_MOCK_CANDIDATES = 2500;
+
+export const JOB_CATALOG = [
+  { jobId: "JOB-101", jobTitle: "Frontend Developer" },
+  { jobId: "JOB-102", jobTitle: "Backend Developer" },
+  { jobId: "JOB-103", jobTitle: "Full Stack Developer" },
+  { jobId: "JOB-104", jobTitle: "Java Software Engineer" },
+  { jobId: "JOB-105", jobTitle: "Senior Software Engineer" },
+  { jobId: "JOB-106", jobTitle: "UI/UX Designer" },
+  { jobId: "JOB-107", jobTitle: "Data Analyst" },
+  { jobId: "JOB-108", jobTitle: "QA Automation Engineer" },
+  { jobId: "JOB-109", jobTitle: "DevOps Engineer" },
+  { jobId: "JOB-110", jobTitle: "Product Manager" },
 ];
 
-export const STAGES = [
+export const JOBS = JOB_CATALOG.map((job) => job.jobTitle);
+
+export const APPLICATION_STAGES = [
   "Applied",
   "Screening",
   "Shortlisted",
   "Interview",
   "Technical Round",
-  "Selected",
-  "Rejected"
+  "Offer",
+  "Hired",
+  "Rejected",
 ];
 
-export const STAGE_ORDER = STAGES.reduce((acc, stage, idx) => {
-  acc[stage] = idx;
-  return acc;
-}, {});
-
-export const COMPANIES = [
+export const COMPANY_NAMES = [
   "Accenture",
   "Infosys",
   "Deloitte",
@@ -36,33 +38,32 @@ export const COMPANIES = [
   "IBM",
   "Capgemini",
   "Zoho",
-  "Flipkart"
+  "Flipkart",
+  "Atlassian",
+  "Razorpay",
+  "Freshworks",
 ];
 
 const FIRST_NAMES = [
-  "Aarav", "Ananya", "Rahul", "Priya", "Rohan",
-  "Sneha", "Arjun", "Meera", "Karan", "Diya",
-  "Vikram", "Isha", "Aditya", "Neha", "Varun",
-  "Siddharth", "Kavya", "Nikhil", "Pooja", "Manish",
-  "Tanvi", "Pranav", "Shreya", "Gaurav", "Rhea"
+  "Aarav", "Ananya", "Rahul", "Priya", "Rohan", "Sneha", "Arjun", "Meera",
+  "Karan", "Diya", "Vikram", "Isha", "Aditya", "Neha", "Varun", "Kavya",
+  "Siddharth", "Pooja", "Nikhil", "Shreya", "Pranav", "Ritika", "Harsh",
+  "Tanvi", "Abhishek", "Divya", "Manish", "Nandini", "Saurabh", "Aishwarya",
+  "Gaurav", "Simran", "Dev", "Roshni", "Akash", "Pallavi", "Yash", "Sanya",
+  "Nitin", "Swati",
 ];
 
 const LAST_NAMES = [
-  "Sharma", "Patel", "Reddy", "Kumar", "Singh",
-  "Shetty", "Rao", "Mehta", "Das", "Nair",
-  "Iyer", "Verma", "Joshi", "Kulkarni", "Bhat",
-  "Menon", "Gupta", "Bose"
+  "Sharma", "Patel", "Reddy", "Kumar", "Singh", "Shetty", "Rao", "Mehta",
+  "Das", "Nair", "Iyer", "Verma", "Joshi", "Kulkarni", "Menon", "Bhat",
+  "Gupta", "Agarwal", "Choudhary", "Pillai", "Deshmukh", "Banerjee", "Kapoor", "Bose",
 ];
 
-const COLLEGES = [
-  "National Institute of Technology Karnataka",
-  "RV College of Engineering",
-  "BMS College of Engineering",
-  "VIT Vellore",
-  "PES University",
-  "Manipal Institute of Technology",
-  "PSG College of Technology",
-  "Mangalore Institute of Technology"
+const EMAIL_DOMAINS = [
+  "mail.example.org",
+  "inbox.example.net",
+  "career.example.com",
+  "work.example.org",
 ];
 
 const LOCATIONS = [
@@ -72,239 +73,193 @@ const LOCATIONS = [
   "Chennai",
   "Mumbai",
   "Gurugram",
-  "Kochi"
+  "Kochi",
+  "Noida",
 ];
 
-export const EMPTY_FILTERS = {
-  job: "",
-  stage: "",
-  company: "",
-  minSalary: "",
-  maxSalary: "",
-  reviewStatus: "",
-  dateFrom: "",
-  dateTo: ""
-};
+const PRIMARY_QUALIFICATIONS = [
+  { qualification: "B.Tech Computer Science", institution: "National Institute of Technology, Surathkal" },
+  { qualification: "B.E. Information Science", institution: "RV College of Engineering" },
+  { qualification: "B.Tech Electronics & Communication", institution: "Vellore Institute of Technology" },
+  { qualification: "B.E. Computer Engineering", institution: "Pune Institute of Computer Technology" },
+  { qualification: "M.Tech Software Systems", institution: "Birla Institute of Technology & Science" },
+  { qualification: "MCA (Computer Applications)", institution: "Anna University" },
+  { qualification: "B.Sc. Computer Science", institution: "Christ University" },
+  { qualification: "MBA Technology Management", institution: "Mumbai School of Management" },
+];
 
-export const todayISO = () => new Date().toISOString().slice(0, 10);
+const SECONDARY_QUALIFICATIONS = [
+  { qualification: "Higher Secondary (12th Grade)", institution: "Central Public Academy" },
+  { qualification: "Senior Secondary (12th Science)", institution: "National Model School" },
+  { qualification: "Pre-University Certificate", institution: "St. Joseph's Pre-University College" },
+];
 
-export const formatINR = (value) =>
-  `₹${Number(value || 0).toLocaleString("en-IN")}`;
-
-export const formatDateLabel = (value) => {
-  if (!value) return "—";
-  const parsed = new Date(`${value}T00:00:00`);
-  if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric"
-  });
-};
-
-export const getInitials = (name = "") =>
-  name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join("");
+const EXTRA_CERTIFICATIONS = [
+  { qualification: "Secondary School (10th Grade)", institution: "City High School" },
+  { qualification: "Cloud Architecture Diploma", institution: "Institute of Cloud Engineering" },
+  { qualification: "Full Stack Web Specialization", institution: "Open Tech Academy" },
+  { qualification: "Data Structures & Algorithms Fellowship", institution: "Software Craft Institute" },
+];
 
 /**
- * Generates 2,500 deterministic candidate records for front-end ATS state.
+ * Deterministic Mulberry32 PRNG so synthetic dataset stays consistent across reloads.
  */
-export function createCandidates(count = 2500) {
+function createSeededRng(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state += 0x6d2b79f5;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function pickRandom(rng, items) {
+  return items[Math.floor(rng() * items.length)];
+}
+
+/**
+ * Generates 2,500 deterministic candidate records with realistic variations
+ * and edge cases (missing optional fields, empty job lists, long lists, special chars).
+ */
+export function generateMockCandidates(count = TOTAL_MOCK_CANDIDATES) {
+  const rng = createSeededRng(20261216);
+
   return Array.from({ length: count }, (_, index) => {
-    const id = index + 1;
-    const first = FIRST_NAMES[index % FIRST_NAMES.length];
-    const last = LAST_NAMES[Math.floor(index / FIRST_NAMES.length) % LAST_NAMES.length];
-    const name = `${first} ${last}`;
+    const serial = index + 1;
+    const id = `CAND-${String(serial).padStart(4, "0")}`;
 
-    // Between 1 and 5 associated jobs (distributed so multi-job "View More" is common).
-    const jobCount = 1 + ((index * 3 + 1) % 5);
-    const jobsAssociated = Array.from({ length: jobCount }, (_, jobIndex) => ({
-      id: `${id}-job-${jobIndex}`,
-      title: JOBS[(index + jobIndex * 2) % JOBS.length],
-      stage: STAGES[(index * 2 + jobIndex * 3) % STAGES.length]
-    }));
+    let firstName = FIRST_NAMES[(index + Math.floor(rng() * 7)) % FIRST_NAMES.length];
+    let lastName = LAST_NAMES[(Math.floor(index / 4) + Math.floor(rng() * 5)) % LAST_NAMES.length];
 
-    // Dates distributed across 2025 and 2026.
-    const year = 2025 + Math.floor((index % 24) / 12);
-    const month = String((index % 12) + 1).padStart(2, "0");
-    const day = String(((index * 7) % 28) + 1).padStart(2, "0");
+    // Intentional edge cases: long names and special characters
+    if (index === 3) {
+      firstName = "Venkatanarasimha";
+      lastName = "Subramanian-Krishnamurthy";
+    } else if (index === 8) {
+      firstName = "Aishwarya-Lakshmi";
+      lastName = "Chandrasekaran";
+    } else if (index === 14) {
+      firstName = "Neil";
+      lastName = "D'Souza";
+    }
 
-    const college = COLLEGES[index % COLLEGES.length];
+    const name = `${firstName} ${lastName}`;
+    const slug = `${firstName}.${lastName}`.toLowerCase().replace(/[^a-z.]/g, "");
+    const emailDomain =
+      index === 3 || index === 8
+        ? "senior-product-engineering.careers.example.org"
+        : pickRandom(rng, EMAIL_DOMAINS);
+    const email = `${slug}.${serial}@${emailDomain}`;
+
+    // Leave mobileNumber missing on ~3% of records
+    const hasMobile = index % 37 !== 0;
+    const mobilePrefix = ["98", "99", "97", "96", "94", "91", "88", "80"][Math.floor(rng() * 8)];
+    const mobileNumber = hasMobile
+      ? `+91 ${mobilePrefix}${String(100 + Math.floor(rng() * 899))} ${String(10000 + Math.floor(rng() * 89999))}`
+      : "";
+
+    // Leave currentCompany missing on ~4% of records
+    const currentCompany = index % 29 === 0 ? "" : pickRandom(rng, COMPANY_NAMES);
+    const location = pickRandom(rng, LOCATIONS);
+    const experienceYears = currentCompany ? 1 + (index % 11) : 0;
+
+    // Edge case: ~1.5% have no associated jobs yet; ~3% have 5-7 jobs
+    const hasNoJobs = index > 10 && index % 67 === 0;
+    const isLongJobsCase = !hasNoJobs && (index === 2 || index % 61 === 0);
+    const jobCount = hasNoJobs
+      ? 0
+      : isLongJobsCase
+        ? 5 + Math.floor(rng() * 3)
+        : 1 + Math.floor(rng() * 3);
+
+    const usedJobs = new Set();
+    const jobsAssociated = [];
+    for (let j = 0; j < jobCount; j += 1) {
+      let catalogIdx = (index + j * 3 + Math.floor(rng() * JOB_CATALOG.length)) % JOB_CATALOG.length;
+      while (usedJobs.has(catalogIdx)) {
+        catalogIdx = (catalogIdx + 1) % JOB_CATALOG.length;
+      }
+      usedJobs.add(catalogIdx);
+
+      const stageRoll = rng();
+      let currentStage;
+      if (stageRoll < 0.22) currentStage = "Applied";
+      else if (stageRoll < 0.42) currentStage = "Screening";
+      else if (stageRoll < 0.58) currentStage = "Shortlisted";
+      else if (stageRoll < 0.74) currentStage = "Interview";
+      else if (stageRoll < 0.85) currentStage = "Technical Round";
+      else if (stageRoll < 0.91) currentStage = "Offer";
+      else if (stageRoll < 0.95) currentStage = "Hired";
+      else currentStage = "Rejected";
+
+      const jobInfo = JOB_CATALOG[catalogIdx];
+      jobsAssociated.push({
+        jobId: jobInfo.jobId,
+        jobTitle: jobInfo.jobTitle,
+        currentStage,
+      });
+    }
+
+    // Education list (2 items normally; 4-6 items for long-list edge cases)
+    const gradYear = 2016 + (index % 10);
+    const primaryEdu = pickRandom(rng, PRIMARY_QUALIFICATIONS);
+    const secondaryEdu = pickRandom(rng, SECONDARY_QUALIFICATIONS);
+
     const education = [
       {
-        degree: index % 4 === 0 ? "M.Tech Computer Science" : "B.E. / B.Tech Computer Science",
-        college,
-        year: String(2019 + (index % 6))
+        qualification: primaryEdu.qualification,
+        institution: primaryEdu.institution,
+        graduationYear: index % 43 === 0 ? null : gradYear,
       },
       {
-        degree: "12th Standard (PCMC)",
-        college: "National Public Senior Secondary School",
-        year: String(2015 + (index % 6))
+        qualification: secondaryEdu.qualification,
+        institution: secondaryEdu.institution,
+        graduationYear: gradYear - 4,
       },
-      {
-        degree: "10th Standard (CBSE)",
-        college: "St. Xavier's High School",
-        year: String(2013 + (index % 6))
-      }
     ];
 
-    if (index % 3 === 0) {
+    if (index % 5 === 0 || index === 1 || index % 53 === 0) {
       education.push({
-        degree: "Full-Stack Cloud Specialization",
-        college: "Coursera / University Partner",
-        year: String(2023 + (index % 3))
+        qualification: EXTRA_CERTIFICATIONS[0].qualification,
+        institution: EXTRA_CERTIFICATIONS[0].institution,
+        graduationYear: gradYear - 6,
       });
     }
 
-    if (index % 7 === 0) {
-      education.push({
-        degree: "Frontend Performance & Accessibility",
-        college: "W3C / Frontend Masters",
-        year: "2025"
-      });
+    if (index === 1 || index % 53 === 0) {
+      for (let k = 1; k < EXTRA_CERTIFICATIONS.length; k += 1) {
+        education.push({
+          qualification: EXTRA_CERTIFICATIONS[k].qualification,
+          institution: EXTRA_CERTIFICATIONS[k].institution,
+          graduationYear: gradYear + 1,
+        });
+      }
     }
+
+    // Dates distributed across 2025-2026 (with rare missing date edge case)
+    const dayOffset = Math.floor(rng() * 680);
+    const dateObj = new Date(Date.UTC(2025, 0, 1 + dayOffset));
+    const appliedDate = index === 101 ? "" : dateObj.toISOString().slice(0, 10);
+
+    // Annual expected salary in INR (450,000 to 2,850,000 in 25,000 increments; rare missing salary edge case)
+    const expectedSalary =
+      index === 103 ? null : 450000 + Math.floor(rng() * 97) * 25000;
 
     return {
       id,
+      numericId: serial,
       name,
-      email: `${first.toLowerCase()}.${last.toLowerCase()}${id}@example.com`,
-      mobile: `+91 9${String(100000000 + ((id * 7919) % 899999999)).slice(0, 9)}`,
+      email,
+      mobileNumber,
       jobsAssociated,
-      currentCompany: COMPANIES[(index * 5) % COMPANIES.length],
-      location: LOCATIONS[(index * 3) % LOCATIONS.length],
-      experienceYears: (index % 8) + 1,
+      currentCompany,
+      location,
+      experienceYears,
       education,
-      appliedDate: `${year}-${month}-${day}`,
-      expectedSalary: 350000 + ((index * 1847) % 1850000),
-      reviewed: index % 3 === 0,
-      shortlisted: false
+      appliedDate,
+      expectedSalary,
+      reviewed: rng() < 0.25,
     };
   });
-}
-
-/**
- * Orders a candidate's jobs so the job matching active filters appears first.
- */
-export function getOrderedJobs(jobs, filters) {
-  if (!filters.job && !filters.stage) return jobs;
-  return [...jobs].sort((a, b) => {
-    const aMatches =
-      (!filters.job || a.title === filters.job) &&
-      (!filters.stage || a.stage === filters.stage);
-    const bMatches =
-      (!filters.job || b.title === filters.job) &&
-      (!filters.stage || b.stage === filters.stage);
-    return Number(bMatches) - Number(aMatches);
-  });
-}
-
-/**
- * Shared pure predicate for both live filter preview and data table filtering.
- * Enforces that job + stage filters match the SAME job association on a candidate.
- */
-export function matchesCandidateFilters(candidate, filters, searchQuery = "") {
-  const query = searchQuery.trim().toLowerCase();
-
-  if (query) {
-    const haystack = [
-      candidate.name,
-      candidate.email,
-      candidate.mobile,
-      candidate.currentCompany,
-      candidate.location,
-      ...candidate.jobsAssociated.map((j) => `${j.title} ${j.stage}`),
-      ...candidate.education.map((e) => `${e.degree} ${e.college}`)
-    ];
-    const searchMatch = haystack.some((val) =>
-      String(val).toLowerCase().includes(query)
-    );
-    if (!searchMatch) return false;
-  }
-
-  // Edge case: job and stage must belong to the same associated job entry.
-  if (filters.job || filters.stage) {
-    const jobStageMatch = candidate.jobsAssociated.some(
-      (job) =>
-        (!filters.job || job.title === filters.job) &&
-        (!filters.stage || job.stage === filters.stage)
-    );
-    if (!jobStageMatch) return false;
-  }
-
-  if (filters.company && candidate.currentCompany !== filters.company) {
-    return false;
-  }
-
-  if (filters.reviewStatus === "reviewed" && !candidate.reviewed) {
-    return false;
-  }
-
-  if (filters.reviewStatus === "pending" && candidate.reviewed) {
-    return false;
-  }
-
-  if (filters.minSalary !== "" && candidate.expectedSalary < Number(filters.minSalary)) {
-    return false;
-  }
-
-  if (filters.maxSalary !== "" && candidate.expectedSalary > Number(filters.maxSalary)) {
-    return false;
-  }
-
-  if (filters.dateFrom && candidate.appliedDate < filters.dateFrom) {
-    return false;
-  }
-
-  if (filters.dateTo && candidate.appliedDate > filters.dateTo) {
-    return false;
-  }
-
-  return true;
-}
-
-export function validateFilterRange(draft) {
-  if (
-    draft.minSalary !== "" &&
-    draft.maxSalary !== "" &&
-    Number(draft.minSalary) > Number(draft.maxSalary)
-  ) {
-    return "Minimum expected salary cannot be greater than maximum expected salary.";
-  }
-  if (
-    (draft.minSalary !== "" && Number(draft.minSalary) < 0) ||
-    (draft.maxSalary !== "" && Number(draft.maxSalary) < 0)
-  ) {
-    return "Salary values cannot be negative.";
-  }
-  if (draft.dateFrom && draft.dateTo && draft.dateFrom > draft.dateTo) {
-    return "Applied 'From' date cannot be after 'To' date.";
-  }
-  return "";
-}
-
-export function getActiveFilterChips(filters) {
-  const chips = [];
-  if (filters.job) chips.push({ key: "job", label: "Job", value: filters.job });
-  if (filters.stage) chips.push({ key: "stage", label: "Stage", value: filters.stage });
-  if (filters.company) chips.push({ key: "company", label: "Company", value: filters.company });
-  if (filters.reviewStatus) {
-    chips.push({
-      key: "reviewStatus",
-      label: "Status",
-      value: filters.reviewStatus === "reviewed" ? "Reviewed" : "Awaiting Review"
-    });
-  }
-  if (filters.minSalary !== "") {
-    chips.push({ key: "minSalary", label: "Min Salary", value: formatINR(filters.minSalary) });
-  }
-  if (filters.maxSalary !== "") {
-    chips.push({ key: "maxSalary", label: "Max Salary", value: formatINR(filters.maxSalary) });
-  }
-  if (filters.dateFrom) chips.push({ key: "dateFrom", label: "From", value: formatDateLabel(filters.dateFrom) });
-  if (filters.dateTo) chips.push({ key: "dateTo", label: "To", value: formatDateLabel(filters.dateTo) });
-  return chips;
 }

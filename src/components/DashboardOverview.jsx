@@ -1,67 +1,67 @@
 import { useMemo } from "react";
 import {
-  AlertTriangle,
   ArrowRight,
+  Award,
   BriefcaseBusiness,
-  CalendarDays,
-  CheckCircle2,
-  Clock,
-  Star,
-  Users
+  Filter,
+  Users,
 } from "lucide-react";
-import { JOBS, STAGES, formatINR } from "../data/mockCandidates";
+import { APPLICATION_STAGES, JOBS } from "../data/mockCandidates.js";
+import {
+  formatDate,
+  formatSalary,
+  getInitials,
+  getStageToneClass,
+} from "../utils/candidateUtils.js";
 
 export default function DashboardOverview({
   candidates,
-  appointments,
   onDrillDownStage,
   onDrillDownJob,
-  onDrillDownPending,
-  onOpenCandidates
+  onOpenFilterView,
+  onOpenDataTable,
+  onOpenProfile,
 }) {
   const insights = useMemo(() => {
     const total = candidates.length;
-    let reviewedCount = 0;
-    let shortlistedCount = 0;
-    let activeInterviewCandidates = 0;
-    let selectedCandidates = 0;
-    let salarySum = 0;
+    let activeApplications = 0;
+    let candidatesInInterview = 0;
+    let hiredCandidates = 0;
 
-    const stageCounts = STAGES.reduce((acc, s) => {
-      acc[s] = 0;
+    const stageCounts = APPLICATION_STAGES.reduce((acc, stage) => {
+      acc[stage] = 0;
       return acc;
     }, {});
 
-    const jobCounts = JOBS.reduce((acc, j) => {
-      acc[j] = 0;
+    const jobCounts = JOBS.reduce((acc, title) => {
+      acc[title] = 0;
       return acc;
     }, {});
 
     for (const c of candidates) {
-      if (c.reviewed) reviewedCount += 1;
-      if (c.shortlisted) shortlistedCount += 1;
-      salarySum += c.expectedSalary;
-
       let hasInterview = false;
-      let hasSelected = false;
+      let hasHired = false;
 
       for (const job of c.jobsAssociated) {
-        if (stageCounts[job.stage] !== undefined) {
-          stageCounts[job.stage] += 1;
+        if (job.currentStage !== "Rejected") {
+          activeApplications += 1;
         }
-        if (jobCounts[job.title] !== undefined) {
-          jobCounts[job.title] += 1;
+        if (stageCounts[job.currentStage] !== undefined) {
+          stageCounts[job.currentStage] += 1;
         }
-        if (job.stage === "Interview" || job.stage === "Technical Round") {
+        if (jobCounts[job.jobTitle] !== undefined) {
+          jobCounts[job.jobTitle] += 1;
+        }
+        if (job.currentStage === "Interview" || job.currentStage === "Technical Round") {
           hasInterview = true;
         }
-        if (job.stage === "Selected") {
-          hasSelected = true;
+        if (job.currentStage === "Hired") {
+          hasHired = true;
         }
       }
 
-      if (hasInterview) activeInterviewCandidates += 1;
-      if (hasSelected) selectedCandidates += 1;
+      if (hasInterview) candidatesInInterview += 1;
+      if (hasHired) hiredCandidates += 1;
     }
 
     const totalApplications = Object.values(stageCounts).reduce((a, b) => a + b, 0);
@@ -70,163 +70,259 @@ export default function DashboardOverview({
     const topJobs = Object.entries(jobCounts)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5);
-
     const maxJobCount = topJobs.length > 0 ? Math.max(1, topJobs[0][1]) : 1;
+
+    const recentCandidates = [...candidates]
+      .filter((c) => Boolean(c.appliedDate))
+      .sort((a, b) => b.appliedDate.localeCompare(a.appliedDate))
+      .slice(0, 6);
 
     return {
       total,
-      reviewedCount,
-      pendingCount: total - reviewedCount,
-      shortlistedCount,
-      activeInterviewCandidates,
-      selectedCandidates,
-      avgSalary: total > 0 ? Math.round(salarySum / total) : 0,
+      activeApplications,
+      candidatesInInterview,
+      hiredCandidates,
       totalApplications,
       stageCounts,
       maxStageCount,
       topJobs,
-      maxJobCount
+      maxJobCount,
+      recentCandidates,
     };
   }, [candidates]);
 
   return (
     <div className="page-stack">
+      <div className="dashboard-summary-strip">
+        <div className="dashboard-summary-copy">
+          <span className="summary-tag">Talent Acquisition Summary</span>
+          <h2>Manage applications with clarity and precision.</h2>
+          <p>
+            Search across {insights.total.toLocaleString("en-IN")} candidate profiles,
+            build multi-condition queries, and update stages inline.
+          </p>
+        </div>
+        <div className="dashboard-summary-actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={onOpenFilterView}
+          >
+            <Filter size={14} strokeWidth={1.8} />
+            Open Filter View
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={onOpenDataTable}
+          >
+            Open Data Table
+            <ArrowRight size={14} strokeWidth={1.8} />
+          </button>
+        </div>
+      </div>
+
       {/* KPI Cards */}
       <section className="stats-grid" aria-label="Key recruitment metrics">
-        <article className="stat-card">
+        <button
+          type="button"
+          className="stat-card stat-card-action"
+          onClick={onOpenDataTable}
+        >
           <div className="stat-top">
-            <span>Total Candidate Pool</span>
-            <Users size={18} className="stat-icon" />
+            <span>Total Candidates</span>
+            <Users size={16} strokeWidth={1.75} className="stat-icon" />
           </div>
-          <strong>{insights.total.toLocaleString("en-IN")}</strong>
-          <small>{insights.totalApplications.toLocaleString("en-IN")} total job applications</small>
-        </article>
-
-        <article className="stat-card stat-card-action" onClick={onDrillDownPending}>
-          <div className="stat-top">
-            <span>Awaiting Recruiter Review</span>
-            <Clock size={18} className="stat-icon warn" />
-          </div>
-          <strong>{insights.pendingCount.toLocaleString("en-IN")}</strong>
+          <strong className="tabular-nums">
+            {insights.total.toLocaleString("en-IN")}
+          </strong>
           <small>
-            {insights.reviewedCount.toLocaleString("en-IN")} reviewed · Click to filter pending
+            {insights.totalApplications.toLocaleString("en-IN")} total job applications
           </small>
-        </article>
+        </button>
 
-        <article className="stat-card">
+        <button
+          type="button"
+          className="stat-card stat-card-action"
+          onClick={onOpenDataTable}
+        >
           <div className="stat-top">
-            <span>In Active Interviews</span>
-            <BriefcaseBusiness size={18} className="stat-icon" />
+            <span>Active Applications</span>
+            <BriefcaseBusiness size={16} strokeWidth={1.75} className="stat-icon" />
           </div>
-          <strong>{insights.activeInterviewCandidates.toLocaleString("en-IN")}</strong>
-          <small>{appointments.length} scheduled interviews</small>
-        </article>
+          <strong className="tabular-nums">
+            {insights.activeApplications.toLocaleString("en-IN")}
+          </strong>
+          <small>Non-rejected applications across roles</small>
+        </button>
 
-        <article className="stat-card">
+        <button
+          type="button"
+          className="stat-card stat-card-action"
+          onClick={() => onDrillDownStage("Interview")}
+        >
           <div className="stat-top">
-            <span>Offers / Selected</span>
-            <CheckCircle2 size={18} className="stat-icon success" />
+            <span>Candidates in Interview</span>
+            <Users size={16} strokeWidth={1.75} className="stat-icon warn" />
           </div>
-          <strong>{insights.selectedCandidates.toLocaleString("en-IN")}</strong>
-          <small>Avg expected CTC: {formatINR(insights.avgSalary)}</small>
-        </article>
+          <strong className="tabular-nums">
+            {insights.candidatesInInterview.toLocaleString("en-IN")}
+          </strong>
+          <small>Interview &amp; Technical Round · Filter</small>
+        </button>
+
+        <button
+          type="button"
+          className="stat-card stat-card-action"
+          onClick={() => onDrillDownStage("Hired")}
+        >
+          <div className="stat-top">
+            <span>Hired Candidates</span>
+            <Award size={16} strokeWidth={1.75} className="stat-icon success" />
+          </div>
+          <strong className="tabular-nums">
+            {insights.hiredCandidates.toLocaleString("en-IN")}
+          </strong>
+          <small>Placed across open positions · Filter</small>
+        </button>
       </section>
 
-      {/* Two-Column Pipeline Intelligence */}
       <div className="insights-grid">
-        <section className="panel">
+        {/* Recruitment Pipeline Overview */}
+        <section className="panel" aria-label="Recruitment pipeline overview">
           <div className="section-heading">
             <div>
-              <h2>Applications Across Pipeline Stages</h2>
-              <p>Calculated live from all {insights.total.toLocaleString("en-IN")} candidate records. Click any stage to inspect.</p>
+              <h2>Recruitment Pipeline Overview</h2>
+              <p>Applications per stage — click any stage to filter</p>
             </div>
-            <button type="button" className="btn btn-outline btn-sm" onClick={onOpenCandidates}>
-              Open Discovery Table <ArrowRight size={13} />
-            </button>
           </div>
 
           <div className="stage-bars">
-            {STAGES.map((stage) => {
-              const count = insights.stageCounts[stage] || 0;
+            {APPLICATION_STAGES.map((stage) => {
+              const count = insights.stageCounts[stage] ?? 0;
               const pct = Math.round((count / insights.maxStageCount) * 100);
+              const share =
+                insights.totalApplications > 0
+                  ? Math.round((count / insights.totalApplications) * 100)
+                  : 0;
               return (
                 <button
-                  type="button"
                   key={stage}
+                  type="button"
                   className="stage-row stage-row-btn"
                   onClick={() => onDrillDownStage(stage)}
-                  title={`Filter candidates with ${stage} stage`}
                 >
-                  <span>{stage}</span>
+                  <span className="stage-row-label">{stage}</span>
                   <div className="stage-track">
                     <i style={{ width: `${pct}%` }} />
                   </div>
-                  <strong>{count.toLocaleString("en-IN")}</strong>
+                  <span className="stage-row-metric tabular-nums">
+                    <strong>{count.toLocaleString("en-IN")}</strong>
+                    <small>{share}%</small>
+                  </span>
                 </button>
               );
             })}
           </div>
         </section>
 
-        <section className="panel">
+        {/* Top Open Roles */}
+        <section className="panel" aria-label="Top open roles">
           <div className="section-heading">
             <div>
-              <h2>Highest Application Volume Roles</h2>
-              <p>Top job pipelines ranked by current active associations.</p>
+              <h2>Top Roles by Volume</h2>
+              <p>Click a role to inspect matching candidates</p>
             </div>
           </div>
 
           <div className="stage-bars">
             {insights.topJobs.map(([jobTitle, count]) => {
               const pct = Math.round((count / insights.maxJobCount) * 100);
+              const share =
+                insights.totalApplications > 0
+                  ? Math.round((count / insights.totalApplications) * 100)
+                  : 0;
               return (
                 <button
-                  type="button"
                   key={jobTitle}
+                  type="button"
                   className="stage-row stage-row-btn"
                   onClick={() => onDrillDownJob(jobTitle)}
-                  title={`View ${jobTitle} candidates`}
                 >
-                  <span>{jobTitle}</span>
+                  <span className="stage-row-label">{jobTitle}</span>
                   <div className="stage-track">
-                    <i className="track-alt" style={{ width: `${pct}%` }} />
+                    <i className="is-charcoal" style={{ width: `${pct}%` }} />
                   </div>
-                  <strong>{count.toLocaleString("en-IN")}</strong>
+                  <span className="stage-row-metric tabular-nums">
+                    <strong>{count.toLocaleString("en-IN")}</strong>
+                    <small>{share}%</small>
+                  </span>
                 </button>
               );
             })}
           </div>
-
-          <div className="attention-box">
-            <div className="attention-item">
-              <AlertTriangle size={16} />
-              <div>
-                <strong>{insights.pendingCount.toLocaleString("en-IN")} applications need initial review</strong>
-                <span>Jump directly to unreviewed profiles in the Candidate Table.</span>
-              </div>
-              <button type="button" className="text-btn" onClick={onDrillDownPending}>
-                Review →
-              </button>
-            </div>
-
-            <div className="attention-item">
-              <Star size={16} />
-              <div>
-                <strong>{insights.shortlistedCount} candidates in Smart Shortlist</strong>
-                <span>Star candidates in the table to compare them side by side.</span>
-              </div>
-            </div>
-
-            <div className="attention-item">
-              <CalendarDays size={16} />
-              <div>
-                <strong>{appointments.length} upcoming interview{appointments.length === 1 ? "" : "s"}</strong>
-                <span>Schedule and manage panel slots from any candidate profile.</span>
-              </div>
-            </div>
-          </div>
         </section>
       </div>
+
+      {/* Recently Applied Candidates */}
+      <section className="panel recent-panel" aria-label="Recently applied candidates">
+        <div className="section-heading recent-heading">
+          <div>
+            <h2>Recently Applied Candidates</h2>
+            <p>Latest applications — select any candidate to inspect their profile</p>
+          </div>
+          <button
+            type="button"
+            className="btn-link"
+            onClick={onOpenDataTable}
+          >
+            View all in Data Table
+          </button>
+        </div>
+
+        <div className="recent-list">
+          {insights.recentCandidates.map((candidate) => {
+            const primaryJob = candidate.jobsAssociated[0];
+            return (
+              <button
+                key={candidate.id}
+                type="button"
+                className="recent-row"
+                onClick={() => onOpenProfile(candidate)}
+              >
+                <div className="recent-identity">
+                  <span className="row-avatar">{getInitials(candidate.name)}</span>
+                  <div className="recent-meta">
+                    <strong>{candidate.name}</strong>
+                    <span>
+                      {candidate.email}
+                      {candidate.currentCompany ? ` · ${candidate.currentCompany}` : ""}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="recent-job-info">
+                  {primaryJob ? (
+                    <>
+                      <span className="recent-job-title">{primaryJob.jobTitle}</span>
+                      <span className={`stage-pill ${getStageToneClass(primaryJob.currentStage)}`}>
+                        {primaryJob.currentStage}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="muted-text">No associated jobs</span>
+                  )}
+                </div>
+
+                <div className="recent-metrics tabular-nums">
+                  <strong>{formatSalary(candidate.expectedSalary)}</strong>
+                  <span>Applied {formatDate(candidate.appliedDate)}</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }
